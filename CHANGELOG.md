@@ -1,0 +1,13 @@
+# Changelog
+
+## v0.1.0 — 2026-12-29
+
+First public release. Design draft; not yet exercised in production.
+
+- Architecture (components, agent roles, lifecycle, full and workstation profiles) and slice manifest template.
+- Hooks and enforcement layers: standard hook set H1–H10, each backed by a dispatcher, CI or ruleset control.
+- ADR rules (when required, immutability, ADR lint) and issue rules (types, traceability, agent limits), with issue templates.
+- Adoption guide: release import and a staged path from a day-one kit.
+- Idea ledger (five entries to investigate or adopt), ledger-entry template and `ledger-capture` skill.
+- Principles, definition of done (15 criteria), spec format with requirement states, fail-closed reviewer verdict and handoff schemas, visual and metric spec, reference runner contract, DevOps practice map, theater audit, rejected patterns.
+- ADR-0001 (record decisions as ADRs), ADR-0002 (license and contribution policy).

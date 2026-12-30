@@ -1,0 +1,19 @@
+# Slice manifest, schema 1. One per slice, produced by the planner, approved in the plan PR.
+manifest_schema: 1
+slice: SLC-0001
+change: CHG-0001                 # the approved spec
+requirements: [REQ-AREA-001]     # IDs this slice satisfies
+skill: author-default
+kind: non-container              # or: container (enables the build egress class)
+depends_on: []                   # slices that must merge first
+write_paths:                     # the only paths the bundle may touch
+  - src/area/**
+  - tests/area/**
+acceptance_tests:                # must exist, fail on base, pass on head
+  - tests/area/test_req_area_001.py
+caps:                            # values come from versioned config; override only with an ADR
+  fix_cycles: 2
+  review_rounds: 1
+  max_lines_changed: 400
+  max_files_changed: 15
+  timeout_minutes: 60

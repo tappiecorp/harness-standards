@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-standards/reviewer-verdict/1",
+  "title": "Reviewer verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "job_id", "head_sha", "reviewer", "result", "contract_changed", "findings"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "job_id": { "type": "string", "minLength": 1 },
+    "head_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skill", "skill_version", "model"],
+      "properties": {
+        "skill": { "type": "string" },
+        "skill_version": { "type": "string" },
+        "model": { "type": "string" }
+      }
+    },
+    "result": { "enum": ["pass", "fail"] },
+    "contract_changed": { "type": "boolean" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "file", "quote", "problem"],
+        "properties": {
+          "severity": { "enum": ["blocking", "advisory"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "quote": { "type": "string", "minLength": 1, "description": "Verbatim text from the diff; checked by the evidence filter" },
+          "requirement_id": { "type": "string", "pattern": "^REQ-[A-Z0-9]+-[0-9]{3}$" },
+          "problem": { "type": "string", "minLength": 1 },
+          "suggested_fix": { "type": "string" }
+        }
+      }
+    }
+  }
+}

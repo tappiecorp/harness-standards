@@ -1,0 +1,45 @@
+# ADR rules
+
+- **Version:** 1 (2026-12-29)
+- **Principles:** [P25, P35, P38](../docs/principles.md). Template: [`templates/adr.md`](../templates/adr.md).
+
+## When an ADR is required
+
+- Adding, removing or changing a definition-of-done criterion, hook, schema, spec-format rule or visual-spec rule.
+- Changing a metric definition or threshold.
+- Choosing or changing a model vendor, model tier default, hosting boundary, or deployment profile.
+- Accepting a residual risk, a weaker isolation option (for example containers instead of VMs), or a requirement left `unchecked`.
+- Importing an outside release, skill or plugin (record tag, commit and license).
+- Any decision someone would otherwise have to re-derive from chat or PR history.
+
+Not required: routine changes covered by an existing ADR.
+
+## Format and lifecycle
+
+1. File: `docs/adr/NNNN-short-title.md`, numbered sequentially, never reused.
+2. One decision per ADR.
+3. Status: `proposed` → `accepted` or `rejected`; later `superseded by ADR-NNNN` or `deprecated`.
+4. **Immutable once accepted.** The only allowed edit is the status line. A change of mind is a new ADR that names the one it supersedes; the old one's status is updated to point to it.
+5. Context states facts with sources. Consequences state what must now be true and where the decision's protection stops.
+6. Written for a reader who wasn't there: no "as discussed".
+
+## Who decides
+
+- Agents may draft ADRs (for example from PR history at a phase gate) and open them as PRs with status `proposed`. Only the owner sets `accepted`.
+- An ADR PR contains only the ADR (and the superseded ADR's status line).
+
+## Linking
+
+- Specs list their ADRs in front matter (`adrs:`); PRs that implement a decision cite its ID.
+- Every `unchecked` requirement and every accepted residual risk cites the ADR that accepted it.
+
+## ADR lint (required CI check)
+
+1. File name and number match; numbers unique and sequential.
+2. Required sections present; status is a valid value.
+3. Supersession is two-way: the new ADR names the old, and the old's status names the new.
+4. An accepted ADR's body is unchanged from its accepting commit (only the status line may differ).
+
+## Review
+
+At each phase gate, list ADRs still `proposed` and any decision made in the phase without one.
