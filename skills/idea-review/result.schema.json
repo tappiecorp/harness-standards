@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Idea review result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "idea", "review", "receipts", "not_available", "source_code_unsafe", "answers", "findings", "result"],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Z][0-9]{1,2}$" },
+    "from": { "enum": ["source", "draft", "repo"] },
+    "quote": { "type": "string", "minLength": 12 }
+  },
+  "properties": {
+    "schema_version": { "const": 3 },
+    "idea": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "review": { "enum": ["viability", "security", "challenge"] },
+    "receipts": {
+      "type": "object",
+      "description": "Path in the folder (for example source/README.md) to the receipt code at the end of that file",
+      "additionalProperties": { "type": "string" }
+    },
+    "not_available": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "source_code_unsafe": { "type": "boolean" },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "answer", "reason"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "answer": { "enum": ["yes", "no", "unknown"] },
+          "reason": { "type": "string", "minLength": 1 },
+          "quote_from": { "$ref": "#/$defs/from" },
+          "quote": { "$ref": "#/$defs/quote" },
+          "looked_in": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        },
+        "dependentRequired": { "quote": ["quote_from"], "quote_from": ["quote"] }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "severity", "quote_from", "quote", "problem"],
+        "properties": {
+          "question": { "$ref": "#/$defs/id" },
+          "severity": { "enum": ["blocking", "advisory"] },
+          "quote_from": { "$ref": "#/$defs/from" },
+          "quote": { "$ref": "#/$defs/quote" },
+          "problem": { "type": "string", "minLength": 1 },
+          "suggested_change": { "type": "string" }
+        }
+      }
+    },
+    "result": { "enum": ["pass", "block"] },
+    "recommendation": { "enum": ["adopt idea", "investigate", "reject"] },
+    "draft_entry": { "type": "string", "minLength": 1 },
+    "notes": { "type": "string" }
+  },
+  "if": { "properties": { "review": { "const": "viability" } } },
+  "then": { "required": ["recommendation", "draft_entry"] },
+  "else": { "not": { "anyOf": [{ "required": ["recommendation"] }, { "required": ["draft_entry"] }] } }
+}

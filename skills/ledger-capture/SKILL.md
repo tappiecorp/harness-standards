@@ -13,7 +13,8 @@ description: Assess an outside idea (a link, repo, paper, screenshot or post) ag
 4. **Check `docs/rejected.md`.** If it matches a rejected pattern, verdict `reject` and cite the line.
 5. **Check maturity and interests.** Note who made it, whether they sell a competing product, what was measured and how.
 6. **Write one entry** using `templates/ledger-entry.md`, with the next free `L-NNNN` ID, at the end of `docs/ledger.md`.
-7. **Open a PR** containing only that entry. The owner approves; nothing in the ledger changes a standard by itself.
+7. **Don't adopt without a review.** `adopt idea` needs a passed [idea review](../idea-review/README.md), named on the entry's `Review` line. Until then, use `investigate`.
+8. **Open a PR** containing only that entry. The owner approves; nothing in the ledger changes a standard by itself.
 
 ## Rules
 

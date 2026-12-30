@@ -36,6 +36,8 @@ An agent being told to do something is not a control. A requirement counts only 
 | [`docs/adr/`](docs/adr/) | Decisions about this repo |
 | [`docs/ledger.md`](docs/ledger.md) | Idea ledger: outside ideas assessed before adoption |
 | [`skills/ledger-capture/`](skills/ledger-capture/SKILL.md) | Agent skill for assessing an idea and adding a ledger entry |
+| [`skills/idea-review/`](skills/idea-review/README.md) | Three agent reviews an idea must pass before adoption, run and checked by code (trial) |
+| [`agents/`](agents/) | The viability, security and challenge reviewers |
 | [`templates/`](templates/) | Spec, slice manifest, ADR, metric, ledger-entry and issue templates |
 
 ## Using it

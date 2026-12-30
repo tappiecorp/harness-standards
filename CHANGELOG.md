@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Idea review (trial): viability, security and challenge reviewers, run in GitHub Actions and checked by code. Ledger entries can say `adopt idea` only with a passed review or an accepted ADR. No real review has run in the pipeline yet.
+
 ## v0.1.0 — 2026-12-29
 
 First public release. Design draft; not yet exercised in production.
