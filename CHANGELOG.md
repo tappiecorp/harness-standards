@@ -8,6 +8,7 @@
 - Idea review: a run that stops before any reviewer starts no longer uses up a review round.
 - Definition of done version 2: criterion 16, every outside idea has a complete claim (ADR-0005).
 - Agents use their own account, and `main` needs the owner's approval as code owner (ADR-0006, ledger L-0009). The adoption guide has the setup steps.
+- The idea review's rule-breaking test runs on every pull request, not only before a review.
 
 ## v0.1.0 — 2026-12-29
 

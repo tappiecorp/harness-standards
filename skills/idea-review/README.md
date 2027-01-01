@@ -22,7 +22,7 @@ An owner with admin access does this once.
 2. **Token.** Run `claude setup-token` on your own computer. Add the result to that environment as the secret `CLAUDE_CODE_OAUTH_TOKEN`. Never add it as a repository secret, because then no approval protects it.
 3. **Private terms.** Add the repository secret `PRIVATE_TERMS`: names and terms that must never be published, separated by commas. Without it, nothing is published and ledger pull requests fail.
 4. **Owner.** Add the repository variable `IDEA_REVIEW_OWNER`: the GitHub login that may start reviews.
-5. **Required check.** After the first pull request has run it, add `Idea rules` to the required checks on `main`.
+5. **Required checks.** After the first pull request has run them, add `Idea rules` and `Idea review tests` to the required checks on `main`. The second job is in `checks.yml`; copy it with the other files. It runs the pull request's own copy of the tests, so read any change to `tests/` or `checks.yml` before you approve it.
 
 ## Check that it works
 
