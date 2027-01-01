@@ -4,6 +4,7 @@
 python3 -I check_change.py ledger BASE             one new entry or edits, nothing else, and no unreviewed adoption
 python3 -I check_change.py copied BASE SOURCE_DIR  no text or code copied from the source
 python3 -I check_change.py adrs BASE               no ADR accepted without a passed review of its exact text, and accepted ADRs locked
+python3 -I check_change.py limits BASE             no change to the reviewers' limits without a new accepted ADR
 python3 -I check_change.py pr BASE SOURCES_DIR     all of them, as they apply to a pull request, and a claim for each new idea
 ledger and adrs also need gh with GITHUB_REPOSITORY, and ledger needs PRIVATE_TERMS (comma-separated, from a CI secret) and blocks any of them.
 Run it inside the repo. Exit 0: passes. Exit 1: fails.
@@ -13,6 +14,7 @@ import json, os, pathlib, re, subprocess, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import claim, private_terms  # noqa: E402
 
+CONFIG = "skills/idea-review/config.json"
 CFG = json.loads((pathlib.Path(__file__).resolve().parent.parent / "config.json").read_text())
 
 
@@ -90,6 +92,22 @@ def adrs(base):
             elif not any(adr(commit, path)[1] == new for commit in commits):
                 problems.append(f"{path} is accepted, but its text is not the text that was reviewed")
     return problems
+
+
+def limits(base):
+    """The runner settings (model, tools, time, cost, rounds) change only with a new ADR, accepted on BASE, that names the config file."""
+    old = json.loads(git("show", f"{git('merge-base', base, 'HEAD').strip()}:{CONFIG}"))
+    new = json.loads(git("show", f"HEAD:{CONFIG}"))
+    if (new["runner"], new["limits_adr"]) == (old["runner"], old.get("limits_adr", new["limits_adr"])):
+        return []
+    m = re.fullmatch(r"ADR-(\d{4})", new["limits_adr"])
+    if not m or new["limits_adr"] == old.get("limits_adr"):
+        return [f"{CONFIG}: the limits changed, so limits_adr must name the new ADR that allows it"]
+    if not adr_accepted(base, m.group(1)):
+        return [f"{CONFIG}: {new['limits_adr']} is not an accepted ADR on {base}"]
+    if CONFIG not in git("grep", "-h", "", base, "--", f"docs/adr/{m.group(1)}-*"):
+        return [f"{CONFIG}: {new['limits_adr']} doesn't name this file, so it doesn't allow the change"]
+    return []
 
 
 def entries(text):
@@ -180,7 +198,7 @@ def copied(base, source):
 def pr(base, sources):
     """SOURCES_DIR holds one folder per idea. Without any, there is nothing to compare with."""
     changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split("\n")[:-1]
-    problems = (ledger(base) if CFG["ledger"]["path"] in changed else []) + adrs(base)
+    problems = (ledger(base) if CFG["ledger"]["path"] in changed else []) + adrs(base) + (limits(base) if CONFIG in changed else [])
     for path in changed:
         m = re.fullmatch(r"ideas/([^/]+)/idea\.json", path)
         if m and claim.needed(m.group(1)) and git("ls-tree", "--name-only", "HEAD", "--", path).strip():
@@ -200,7 +218,7 @@ def pr(base, sources):
 if __name__ == "__main__":
     try:
         kind, args = sys.argv[1], sys.argv[2:]
-        found = {"ledger": ledger, "copied": copied, "adrs": adrs, "pr": pr}[kind](*args)
+        found = {"ledger": ledger, "copied": copied, "adrs": adrs, "limits": limits, "pr": pr}[kind](*args)
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
     print("\n".join("FAIL: " + x for x in found) or "PASS")
