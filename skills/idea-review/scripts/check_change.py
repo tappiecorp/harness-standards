@@ -27,20 +27,35 @@ def added(base, *paths):
     return [x[1:] for x in diff.splitlines() if x.startswith("+") and not x.startswith("+++ ")]
 
 
-def passed_reviews():
-    """Name and commit of each passed review, from GitHub's own run list. Only first attempts on main count."""
-    found, page = set(), 1
+def api(path):
+    return json.loads(subprocess.run(["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/{path}"],
+                                     capture_output=True, text=True, check=True).stdout)
+
+
+def all_runs():
+    """Every review run started by hand on main, from GitHub's own list, newest first."""
+    runs, page = [], 1
     while True:
-        runs = json.loads(subprocess.run(
-            ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/idea-review.yml/runs"
-                          f"?branch=main&event=workflow_dispatch&status=success&per_page=100&page={page}"],
-            capture_output=True, text=True, check=True).stdout)["workflow_runs"]
-        found |= {(r["display_title"].removeprefix("Idea review: "), r["head_sha"]) for r in runs
-                  if r["conclusion"] == "success" and r["run_attempt"] == 1 and r["head_branch"] == "main"
-                  and r["event"] == "workflow_dispatch" and r["display_title"].startswith("Idea review: ")}
-        if len(runs) < 100:
-            return found
+        more = api(f"workflows/idea-review.yml/runs?branch=main&event=workflow_dispatch&per_page=100&page={page}")["workflow_runs"]
+        runs += more
+        if len(more) < 100:
+            return sorted(runs, key=lambda r: r["run_number"], reverse=True)
         page += 1
+
+
+def passed_review(name, base, runs):
+    """The commit of NAME's latest review, if it passed. A run that stopped before any reviewer started is ignored."""
+    # A tag can be called main too, so the run's commit must be one that main itself has pointed to.
+    history = set(git("rev-list", "--first-parent", base).split())
+    for r in runs:
+        if r["display_title"] != f"Idea review: {name}" or r["event"] != "workflow_dispatch" or r["head_branch"] != "main" or r["head_sha"] not in history:
+            continue
+        if r["conclusion"] == "success":
+            return r["head_sha"] if r["run_attempt"] == 1 else None
+        seen = [j["conclusion"] for j in api(f"runs/{r['id']}/jobs?filter=all&per_page=100")["jobs"] if j["name"] == "Three reviews"]
+        if not seen or any(c != "skipped" for c in seen):  # it was blocked, is still running, or GitHub doesn't say
+            return None
+    return None
 
 
 def adr_accepted(base, number):
@@ -61,7 +76,7 @@ def adr(commit, path):
 
 def adrs(base):
     """An ADR is accepted only after a passed review of its exact text. After that, only its status may change."""
-    problems, passed = [], None
+    problems, runs = [], None
     for path in git("diff", "--no-renames", "--name-only", f"{base}...HEAD", "--", "docs/adr").split("\n")[:-1]:
         m = re.fullmatch(r"docs/adr/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md", path)
         if not m:
@@ -80,16 +95,18 @@ def adrs(base):
             continue
         if after is None:
             continue
+        if before == "rejected" and after != "rejected":
+            problems.append(f"{path}: a rejected ADR stays rejected; the decision needs a new ADR")
         if len(git("ls-tree", "--name-only", "HEAD", "--", "docs/adr/").split(f"docs/adr/{m.group(1)}-")) != 2:
             problems.append(f"{path}: number {m.group(1)} is used more than once")
         if after not in ("proposed", "rejected", "accepted"):
             problems.append(f"{path}: the status of a new ADR must be one line that says proposed, rejected or accepted")
         if after == "accepted":
-            passed = passed_reviews() if passed is None else passed
-            commits = {commit for name, commit in passed if name == f"adr-{m.group(1)}"}
-            if not commits:
-                problems.append(f"{path} is accepted, but GitHub shows no passing review named adr-{m.group(1)}")
-            elif not any(adr(commit, path)[1] == new for commit in commits):
+            runs = all_runs() if runs is None else runs
+            commit = passed_review(f"adr-{m.group(1)}", base, runs)
+            if not commit:
+                problems.append(f"{path} is accepted, but GitHub shows no passing review named adr-{m.group(1)}, or a later one didn't pass")
+            elif adr(commit, path)[1] != new:
                 problems.append(f"{path} is accepted, but its text is not the text that was reviewed")
     return problems
 
@@ -150,7 +167,7 @@ def ledger(base):
         problems.append(f"expected exactly one new entry, L-{following}, at the end")
     if fresh and (edited or set(old) - set(new)):
         problems.append("a pull request that adds an entry may not change old ones")
-    passed = None
+    runs = None
     for n in fresh + edited:
         lines = {}
         for name, value in re.findall(r"^\s*[-*]\s*\*\*([^*:]+):?\*\*:?[ \t]*(.*)$", new[n], re.M):
@@ -169,9 +186,9 @@ def ledger(base):
                 if not adr_accepted(base, review[0][4:]):
                     problems.append(f"L-{n}: {review[0]} is not an accepted ADR on {base}")
             else:
-                passed = {name for name, _ in passed_reviews()} if passed is None else passed
-                if review[0] not in passed or review[0].startswith("test-"):
-                    problems.append(f"L-{n} says adopt, but GitHub shows no passing review named {review[0]}")
+                runs = all_runs() if runs is None else runs
+                if review[0].startswith("test-") or not passed_review(review[0], base, runs):
+                    problems.append(f"L-{n} says adopt, but GitHub shows no passing review named {review[0]}, or a later one didn't pass")
     text = "\n".join(added(base, path))
     private = private_terms.pattern()
     if not private:
