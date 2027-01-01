@@ -1,7 +1,8 @@
 # ADR-0007: Every new ADR passes the three reviews before it is accepted
 
-- **Status:** proposed
+- **Status:** rejected
 - **Date:** 2027-01-01
+- **Outcome:** it used up its review rounds without a published pass. [ADR-0008](0008-review-every-adr.md) proposes the same rule again.
 
 ## Context
 
