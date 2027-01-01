@@ -1,0 +1,8 @@
+{
+  "ledger_id": "L-0008",
+  "claim": {
+    "take": "Permission levels for every tool, kept in config. Plain code checks each tool call before it runs, and sets hard caps on each run.",
+    "prevents": "A live agent changing a record or reading payment data before the guardrail at the end of its loop can stop it. Expected, not seen here.",
+    "lands_in": "A new standard, standards/runtime-agents.md, and a runtime agent role in docs/architecture.md."
+  }
+}
