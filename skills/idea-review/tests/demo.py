@@ -85,6 +85,25 @@ show("IR-8", "someone swaps a blocking result for a passing one", False,
      subprocess.run([sys.executable, "-I", SCRIPTS / "check_results.py", T / "runs/demo-block/round-1"], capture_output=True, text=True), "not what the reviewer returned")
 review("block", idea="demo-rounds"), review("block", idea="demo-rounds")
 show("IR-9", "a third round is started", False, review(idea="demo-rounds"), "which is the limit")
+RG = T / "rounds-bin"
+RG.mkdir()
+(RG / "gh").write_text(f"""#!{sys.executable}
+import json, os, sys
+runs = json.loads(os.environ["RUNS"])
+if "/jobs" in sys.argv[2]:
+    i = int(sys.argv[2].split("/runs/")[1].split("/")[0])
+    print(json.dumps({{"jobs": [{{"name": "Three reviews", "conclusion": c}} for c in runs[i]]}}))
+else:
+    print(json.dumps({{"workflow_runs": [{{"id": i, "display_title": "Idea review: x"}} for i in range(len(runs))]}}))
+""")
+(RG / "gh").chmod(0o755)
+for what, want, runs in (("two runs stopped before any reviewer started", True, [["skipped"], ["skipped"]]),
+                         ("one review ran and one run stopped early", True, [["failure"], ["skipped"]]),
+                         ("two reviews ran", False, [["success"], ["failure"]]),
+                         ("two reviews ran, and a re-run was refused", False, [["failure", "skipped"], ["failure", "skipped"]]),
+                         ("GitHub doesn't show whether reviewers started", False, [[], []])):
+    show("IR-9", f"earlier, {what}", want, subprocess.run([sys.executable, "-I", SCRIPTS / "rounds.py"], capture_output=True, text=True, env=dict(
+        os.environ, IDEA="x", GITHUB_REPOSITORY="o/r", GITHUB_RUN_ID="99", RUNS=json.dumps(runs), PATH=f"{RG}:{os.environ['PATH']}")), "which is the limit")
 n = len((T / "runs/log.jsonl").read_text().splitlines())
 print(f"\n[IR-14] the runner logs every finished review itself\n    {n} log lines for {len(list((T / 'runs').glob('*/round-*')))} rounds")
 bad += n != len(list((T / "runs").glob("*/round-*")))
