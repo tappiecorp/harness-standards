@@ -1,6 +1,6 @@
 # ADR-0004: Run idea reviews in GitHub Actions in this repo
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-30
 
 ## Context
