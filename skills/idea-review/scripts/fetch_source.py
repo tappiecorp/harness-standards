@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
 """Put one idea's source in a folder, from ideas/NAME/idea.json. Run it in the repo root.
 
-Usage: python3 -I fetch_source.py NAME OUT_DIR   (prints the idea's own ledger ID, if it has one)
+Usage: python3 -I fetch_source.py NAME OUT_DIR [CLAIM_FILE]   (prints the idea's own ledger ID, if it has one)
 idea.json holds either "repo" (a public GitHub URL) and "commit" (40 characters),
 or "local" (a folder in this repo). Notes in ideas/NAME/notes.md are added when present.
+With CLAIM_FILE, which a review needs, it also writes the idea's claim there, and stops if there is none.
 """
 import json, os, pathlib, re, shutil, subprocess, sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import claim  # noqa: E402
 
-def fetch(name, out):
+
+def fetch(name, out, claim_file=None):
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
         sys.exit("the idea name must be lowercase words joined by hyphens")
     folder, out = pathlib.Path("ideas") / name, pathlib.Path(out)
     if not (folder / "idea.json").is_file():
         sys.exit(f"{folder}/idea.json does not exist")
     idea = json.loads((folder / "idea.json").read_text(encoding="utf-8"))
-    if set(idea) - {"repo", "commit", "local", "ledger_id"}:
+    if set(idea) - {"repo", "commit", "local", "ledger_id", "claim"}:
         sys.exit("idea.json has an unknown field")
     if ("repo" in idea) != ("commit" in idea) or ("repo" in idea and "local" in idea):
         sys.exit("idea.json needs repo with commit, or local")
     if not re.fullmatch(r"(L-\d{4})?", idea.get("ledger_id", "")):
         sys.exit("ledger_id must look like L-0001")
+    if claim_file and claim.needed(name):
+        wrong = claim.problems(idea)
+        if wrong:
+            sys.exit("; ".join(wrong))
+        pathlib.Path(claim_file).write_text(claim.as_text(idea), encoding="utf-8")
     out.mkdir(parents=True)
     if "repo" in idea:
         if not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", idea["repo"]):

@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Idea review (trial): viability, security and challenge reviewers, run in GitHub Actions and checked by code. Ledger entries can say `adopt idea` only with a passed review or an accepted ADR. No real review has run in the pipeline yet.
+- Idea review (trial): viability, security and challenge reviewers, run in GitHub Actions and checked by code. Ledger entries can say `adopt idea` only with a passed review or an accepted ADR. One real review has run, and it was blocked.
+- Idea review: every real idea needs a claim that says what we would take, which failure it should prevent and where it would go. Without one, the pull request check fails and no review starts.
 
 ## v0.1.0 — 2026-12-29
 

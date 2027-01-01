@@ -39,14 +39,25 @@ def show(rule, what, want, p, why=""):
     print("\n".join("    " + x[:190] for x in lines[:5]))
 
 
-def review(brk="", who="security", idea=None):
+CLAIM = T / "claim.md"
+sys.path.insert(0, str(SCRIPTS))
+import claim  # noqa: E402
+GOOD = {"take": "the waiver date check", "prevents": "an overdue waiver record that nobody notices", "lands_in": "the CI checks"}
+CLAIM.write_text(claim.as_text({"claim": GOOD}))
+
+
+def review(brk="", who="security", idea=None, note=CLAIM):
     idea = idea or "demo-" + (brk or "clean").replace(" ", "-")
     env = dict(os.environ, BREAK=brk, BREAK_REVIEW=who, DEMO_CONFIG=str(HERE.parent / "config.json"))
-    return subprocess.run([sys.executable, SCRIPTS / "run_review.py", "--idea", idea, "--source", SRC, "--repo", REPO,
+    return subprocess.run([sys.executable, SCRIPTS / "run_review.py", "--idea", idea, "--source", SRC, "--claim", note, "--repo", REPO,
                            "--runs", T / "runs", "--claude", FAKE], capture_output=True, text=True, env=env)
 
 
 show("baseline", "all three reviewers follow every rule", True, review())
+show("claim", "a review starts without the owner's claim", False, review(idea="demo-no-claim", note=T / "none"), "no claim")
+bad += (T / "runs/demo-no-claim").exists()
+show("claim", "a reviewer uses only our claim as evidence", False, review("claim only"), "without a real quote or a valid list")
+show("claim", "a reviewer quotes our claim as if it were the source", False, review("claim quote"), "without a real quote or a valid list")
 show("IR-3", "a reviewer runs the source's code", False, review("run code"), "used Bash")
 show("IR-3", "a reviewer is started with an extra tool", False, review("extra tool"), "reviewer had other tools")
 p = next((T / "runs/demo-clean/round-1/packets/security/source").glob("CLAUDE*"))
@@ -133,6 +144,28 @@ change("IR-12", "an entry names something on the private list", False, "ledger",
 change("IR-12", "the private list is missing", False, "ledger", lambda: add(one), terms="", why="PRIVATE_TERMS is not set")
 change("IR-13", "a standard is changed along with the entry", False, "ledger",
        lambda: (add(one), (G / "standards/handoff.md").write_text("changed\n")), why="may change")
+
+
+def idea_file(value, name="new-idea"):
+    (G / "ideas" / name).mkdir(parents=True, exist_ok=True)
+    (G / "ideas" / name / "idea.json").write_text(json.dumps({"local": "docs/adr", **value}))
+
+
+(T / "no-sources").mkdir()
+for what, want, value, why in (
+        ("has no claim", False, {}, "needs a claim"),
+        ("leaves out where it would go", False, {"claim": {k: GOOD[k] for k in ("take", "prevents")}}, "needs a claim"),
+        ("has a placeholder in its claim", False, {"claim": {**GOOD, "prevents": "TODO fill in"}}, "prevents is empty"),
+        ("has a full claim", True, {"claim": GOOD}, "")):
+    change("claim", f"a new idea {what}", want, "pr", lambda: idea_file(value), T / "no-sources", why=why)
+change("claim", "a test idea has no claim", True, "pr", lambda: idea_file({}, "test-new"), T / "no-sources")
+for what, want, value, why in (("without a claim", False, {}, "needs a claim"), ("with a claim", True, {"claim": GOOD}, "")):
+    idea_file(value, "fetch-idea")
+    shutil.rmtree(T / "fetched", ignore_errors=True)
+    show("claim", f"the workflow fetches an idea {what}", want, subprocess.run(
+        [sys.executable, "-I", G / SCRIPTS.relative_to(REPO) / "fetch_source.py", "fetch-idea", T / "fetched", T / "fetched-claim.md"],
+        cwd=G, capture_output=True, text=True), why)
+shutil.rmtree(G / "ideas/fetch-idea")
 change("exception", "our version contains the source's code", False, "copied",
        lambda: (G / "ours.py").write_text("# ours\n" + (SRC / "run.py").read_text()), SRC, why="copied from run.py")
 change("exception", "our version is written fresh", True, "copied",

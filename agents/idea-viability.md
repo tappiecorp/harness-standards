@@ -25,4 +25,4 @@ Set `recommendation`:
 - `investigate` if something is not available, or any required answer is `unknown`.
 - `adopt idea` only if your result is `pass`.
 
-Put the draft entry in `draft_entry`, in the format of the repo's ledger-entry template, with `L-NNNN` as the ID. Describe the idea in your own words. Leave out hostnames, account names, employers and private individuals. If the source's code is unsafe but the idea is sound without it, put the exact words `Source code not used; write our own version.` in the Caveats line and say what is unsafe. If the source holds several ideas, draft the main one and list the others in `notes`.
+Put the draft entry in `draft_entry`, in the format of the repo's ledger-entry template, with `L-NNNN` as the ID. If there is a `claim.md`, draft the part it names. Describe the idea in your own words. Leave out hostnames, account names, employers and private individuals. If the source's code is unsafe but the idea is sound without it, put the exact words `Source code not used; write our own version.` in the Caveats line and say what is unsafe. If the source holds several ideas, draft the main one and list the others in `notes`.

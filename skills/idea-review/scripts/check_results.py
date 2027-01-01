@@ -133,7 +133,7 @@ def check(r, key, packet, questions, opened):
         elif q in required and a["answer"] == "yes":
             own_draft = r["review"] == "viability" and a.get("quote_from") == "draft"
             quoted = "quote" in a and not own_draft and real(a)
-            searched = "looked_in" in a and all(
+            searched = set(a.get("looked_in", [])) - {"claim.md"} and all(
                 f in read or f == "draft.md" or (f in key["hashes"] and f.startswith("repo/")) for f in a["looked_in"])
             if not quoted and not searched:
                 blocks.append(f"{q}: answered yes without a real quote or a valid list of files searched")

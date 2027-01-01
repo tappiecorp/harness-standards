@@ -3,14 +3,14 @@
 
 python3 -I check_change.py ledger BASE             one new entry or edits, nothing else, and no unreviewed adoption
 python3 -I check_change.py copied BASE SOURCE_DIR  no text or code copied from the source
-python3 -I check_change.py pr BASE SOURCES_DIR     both, as they apply to a pull request
+python3 -I check_change.py pr BASE SOURCES_DIR     both, as they apply to a pull request, and a claim for each new idea
 ledger also needs gh with GITHUB_REPOSITORY, and PRIVATE_TERMS (comma-separated, from a CI secret) and blocks any of them.
 Run it inside the repo. Exit 0: passes. Exit 1: fails.
 """
 import json, os, pathlib, re, subprocess, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import private_terms  # noqa: E402
+import claim, private_terms  # noqa: E402
 
 CFG = json.loads((pathlib.Path(__file__).resolve().parent.parent / "config.json").read_text())
 
@@ -135,6 +135,14 @@ def pr(base, sources):
     """SOURCES_DIR holds one folder per idea. Without any, there is nothing to compare with."""
     changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split("\n")[:-1]
     problems = ledger(base) if CFG["ledger"]["path"] in changed else []
+    for path in changed:
+        m = re.fullmatch(r"ideas/([^/]+)/idea\.json", path)
+        if m and claim.needed(m.group(1)) and git("ls-tree", "--name-only", "HEAD", "--", path).strip():
+            try:
+                wrong = claim.problems(json.loads(git("show", f"HEAD:{path}")))
+            except ValueError:
+                wrong = ["it is not valid JSON"]
+            problems += [f"{path}: {x}" for x in wrong]
     root = pathlib.Path(sources)
     if not root.is_dir():
         return problems + ["the folder of idea sources is missing"]
