@@ -146,6 +146,11 @@ def check(r, key, packet, questions, opened):
     return blocks, notes
 
 
+def one_line(text):
+    """Reviewer text stays on one line, so it can't add lines of its own to the report."""
+    return " ".join(text.split())
+
+
 def main(run):
     import jsonschema
     run = pathlib.Path(run)
@@ -166,9 +171,9 @@ def main(run):
             errors = [str(e)]
         if errors:
             ok = False
-            print(f"BLOCK {review}: no valid result: {errors[0]}")
+            print(f"BLOCK {review}: no valid result: {one_line(errors[0])}")
             for line in problems:
-                print(f"  - {line}")
+                print(f"  - {one_line(line)}")
             continue
         ideas.add(key["idea"])
         if r["source_code_unsafe"]:
@@ -178,9 +183,9 @@ def main(run):
         ok = ok and not blocks
         print(f"{'BLOCK' if blocks else 'PASS'} {review}")
         for line in blocks:
-            print(f"  - {line}")
+            print(f"  - {one_line(line)}")
         for line in notes:
-            print(f"  (note) {line}")
+            print(f"  (note) {one_line(line)}")
     if not all(sessions) or len(set(sessions)) != len(sessions):
         ok = False
         print("BLOCK: the logs do not show a separate session for each review")
