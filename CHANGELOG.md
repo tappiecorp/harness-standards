@@ -10,7 +10,7 @@
 - Definition of done version 2: criterion 16, every outside idea has a complete claim (ADR-0005).
 - Agents use their own account, and `main` needs the owner's approval as code owner (ADR-0006, ledger L-0009). The adoption guide has the setup steps.
 - The idea review's rule-breaking test runs on every pull request, not only before a review.
-- Idea review: only the latest review of an idea or ADR counts, and only if it ran on a commit of `main`. A rejected ADR can't be reopened. The ADR-0008 review found all three gaps.
+- Idea review: only the latest review of an idea or ADR counts, and only if it ran on a commit of `main`. A rejected ADR can't be reopened or deleted. The ADR-0008 review found all three gaps.
 - Idea review: no setting in its `config.json` (limits, questions, required reading and hidden files) can change without a newer accepted ADR that lists exactly the new values. ADR-0003 already said so for the limits. The `Idea rules` check now enforces it.
 
 ## v0.1.0 — 2026-12-29

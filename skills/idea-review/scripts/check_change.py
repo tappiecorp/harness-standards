@@ -93,10 +93,10 @@ def adrs(base):
             elif after != before and after.startswith("superseded") and not adr_accepted("HEAD", after[-4:]):
                 problems.append(f"{path}: ADR-{after[-4:]}, which replaces it, is not accepted")
             continue
+        if before == "rejected" and after != "rejected":  # deleting it would let a later pull request add it back
+            problems.append(f"{path}: a rejected ADR stays rejected and can't be deleted; the decision needs a new ADR")
         if after is None:
             continue
-        if before == "rejected" and after != "rejected":
-            problems.append(f"{path}: a rejected ADR stays rejected; the decision needs a new ADR")
         if len(git("ls-tree", "--name-only", "HEAD", "--", "docs/adr/").split(f"docs/adr/{m.group(1)}-")) != 2:
             problems.append(f"{path}: number {m.group(1)} is used more than once")
         if after not in ("proposed", "rejected", "accepted"):

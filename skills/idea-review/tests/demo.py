@@ -251,6 +251,8 @@ for what, want, edit, why in (
         ("passed, and a later run stopped before any reviewer started", True, lambda: adr(9011, YES), ""),
         ("was rejected and is then accepted", False, lambda: adr(9013, ("rejected", "accepted")), "stays rejected"),
         ("was rejected and is proposed again", False, lambda: adr(9013, ("rejected", "proposed")), "stays rejected"),
+        ("was rejected and is deleted, to be added back later", False, lambda: (ADRS / "9013-demo.md").unlink(), "stays rejected"),
+        ("was rejected and comes back under another file name", False, lambda: ((ADRS / "9013-demo.md").unlink(), adr(9013, name="again")), "stays rejected"),
         ("names another idea's review", False, lambda: adr(9005, YES, ("Do the", "Review: agent-account. Do the")), "no passing review"),
         ("is accepted with text changed after the review", False, lambda: adr(9001, YES, ("Do the", "Skip the")), "not the text that was reviewed"),
         ("has two status lines", False, lambda: adr(9001, ("- **Date", "- **Status:** accepted\n- **Date")), "the status of a new ADR"),
