@@ -134,6 +134,23 @@ change("exception", "our version contains the source's code", False, "copied",
        lambda: (G / "ours.py").write_text("# ours\n" + (SRC / "run.py").read_text()), SRC, why="copied from run.py")
 change("exception", "our version is written fresh", True, "copied",
        lambda: (G / "ours.py").write_text("def overdue(items, now):\n    return [i for i in items if not i.due or i.due < now]\n"), SRC)
+
+
+def publish(what, want, text, terms, why=""):
+    runs = T / "published"
+    shutil.rmtree(runs, ignore_errors=True)
+    runs.mkdir()
+    (runs / "output.txt").write_text("OUTCOME\n")
+    (runs / "log.jsonl").write_text(text)
+    show("IR-12", what, want, subprocess.run([sys.executable, "-I", SCRIPTS / "publish.py", runs, T / "evidence.tar.gz"],
+                                             capture_output=True, text=True, env=dict(os.environ, PRIVATE_TERMS=terms)), why)
+
+
+publish("results name something on the private list", False, "see SecretName.", "secretname", "private list")
+publish("a private term follows a line break in a log", False, json.dumps("x\nSecretName"), "secretname", "private list")
+publish("results contain a private network prefix", False, "host 10.9.1.2", "10.9.", "private list")
+publish("results contain a sign-in token", False, "sk-ant-example", "secretname", "sign-in token")
+publish("a short private term appears only inside a hash", True, "3f7c12abc9", "7c1,abc")
 shutil.rmtree(T)
 print(f"\nWrong outcomes: {bad}")
 sys.exit(1 if bad else 0)

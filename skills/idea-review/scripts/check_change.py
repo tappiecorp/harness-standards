@@ -9,6 +9,9 @@ Run it inside the repo. Exit 0: passes. Exit 1: fails.
 """
 import json, os, pathlib, re, subprocess, sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import private_terms  # noqa: E402
+
 CFG = json.loads((pathlib.Path(__file__).resolve().parent.parent / "config.json").read_text())
 
 
@@ -92,10 +95,10 @@ def ledger(base):
                 if review[0] not in passed or review[0].startswith("test-"):
                     problems.append(f"L-{n} says adopt, but GitHub shows no passing review named {review[0]}")
     text = "\n".join(added(base, path))
-    terms = [t.strip().lower() for t in os.environ.get("PRIVATE_TERMS", "").split(",") if t.strip()]
-    if not terms:
+    private = private_terms.pattern()
+    if not private:
         problems.append("PRIVATE_TERMS is not set, so private details can't be checked")
-    if any(t in text.lower() for t in terms):
+    if private and private.search(text):
         problems.append("the entry contains a term on the private list")
     if re.search(r"[\w.+-]+@[\w-]+\.\w|\b(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d{1,3}){2,3}\b", text):
         problems.append("the entry contains an email or private network address")
