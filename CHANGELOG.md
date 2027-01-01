@@ -9,6 +9,7 @@
 - Definition of done version 2: criterion 16, every outside idea has a complete claim (ADR-0005).
 - Agents use their own account, and `main` needs the owner's approval as code owner (ADR-0006, ledger L-0009). The adoption guide has the setup steps.
 - The idea review's rule-breaking test runs on every pull request, not only before a review.
+- Idea review: the owner can except one run, by its number, from the round limit. Code allows it only if the reviews passed and publishing the result failed. Used once, for ADR-0007.
 
 ## v0.1.0 — 2026-12-29
 

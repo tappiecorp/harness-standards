@@ -86,24 +86,35 @@ show("IR-8", "someone swaps a blocking result for a passing one", False,
 review("block", idea="demo-rounds"), review("block", idea="demo-rounds")
 show("IR-9", "a third round is started", False, review(idea="demo-rounds"), "which is the limit")
 RG = T / "rounds-bin"
+EXCEPTED = next(iter(json.loads((SCRIPTS.parent / "config.json").read_text())["runner"]["owner_exceptions"]))
+RAN, SENT = "Run the reviews", "Publish the results if they hold nothing private"
+HIDDEN = {RAN: "success", SENT: "failure"}
 RG.mkdir()
 (RG / "gh").write_text(f"""#!{sys.executable}
 import json, os, sys
 runs = json.loads(os.environ["RUNS"])
 if "/jobs" in sys.argv[2]:
     i = int(sys.argv[2].split("/runs/")[1].split("/")[0])
-    print(json.dumps({{"jobs": [{{"name": "Three reviews", "conclusion": c}} for c in runs[i]]}}))
+    i = len(runs) - 1 if i == {EXCEPTED} else i
+    steps = [{{"name": n, "conclusion": c}} for n, c in json.loads(os.environ["STEPS"]).items()]
+    print(json.dumps({{"jobs": [{{"name": "Three reviews", "conclusion": c, "steps": steps}} for c in runs[i]]}}))
 else:
-    print(json.dumps({{"workflow_runs": [{{"id": i, "display_title": "Idea review: x"}} for i in range(len(runs))]}}))
+    ids = [*range(len(runs) - 1), int(os.environ["LAST_ID"])]
+    print(json.dumps({{"workflow_runs": [{{"id": i, "display_title": "Idea review: x"}} for i in ids]}}))
 """)
 (RG / "gh").chmod(0o755)
-for what, want, runs in (("two runs stopped before any reviewer started", True, [["skipped"], ["skipped"]]),
-                         ("one review ran and one run stopped early", True, [["failure"], ["skipped"]]),
-                         ("two reviews ran", False, [["success"], ["failure"]]),
-                         ("two reviews ran, and a re-run was refused", False, [["failure", "skipped"], ["failure", "skipped"]]),
-                         ("GitHub doesn't show whether reviewers started", False, [[], []])):
+for what, want, runs, *more in (("two runs stopped before any reviewer started", True, [["skipped"], ["skipped"]]),
+                                ("one review ran and one run stopped early", True, [["failure"], ["skipped"]]),
+                                ("two reviews ran", False, [["success"], ["failure"]]),
+                                ("two reviews ran, and a re-run was refused", False, [["failure", "skipped"], ["failure", "skipped"]]),
+                                ("GitHub doesn't show whether reviewers started", False, [[], []]),
+                                ("the owner excepted a run that passed but wasn't published", True, [["failure"], ["failure"]], EXCEPTED, HIDDEN),
+                                ("the same thing happened in a run the owner didn't except", False, [["failure"], ["failure"]], "1", HIDDEN),
+                                ("the owner excepted a run whose reviews were blocked", False, [["failure"], ["failure"]], EXCEPTED, {RAN: "failure", SENT: "success"}),
+                                ("the owner excepted a run that was also started again", False, [["failure"], ["failure", "failure"]], EXCEPTED, HIDDEN)):
+    last, steps = more or (str(len(runs) - 1), {})
     show("IR-9", f"earlier, {what}", want, subprocess.run([sys.executable, "-I", SCRIPTS / "rounds.py"], capture_output=True, text=True, env=dict(
-        os.environ, IDEA="x", GITHUB_REPOSITORY="o/r", GITHUB_RUN_ID="99", RUNS=json.dumps(runs), PATH=f"{RG}:{os.environ['PATH']}")), "which is the limit")
+        os.environ, IDEA="x", GITHUB_REPOSITORY="o/r", GITHUB_RUN_ID="99", RUNS=json.dumps(runs), LAST_ID=last, STEPS=json.dumps(steps), PATH=f"{RG}:{os.environ['PATH']}")), "which is the limit")
 n = len((T / "runs/log.jsonl").read_text().splitlines())
 print(f"\n[IR-14] the runner logs every finished review itself\n    {n} log lines for {len(list((T / 'runs').glob('*/round-*')))} rounds")
 bad += n != len(list((T / "runs").glob("*/round-*")))

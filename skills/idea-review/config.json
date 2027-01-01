@@ -68,7 +68,10 @@
     ],
     "timeout_seconds": 900,
     "max_usd_per_review": 1,
-    "max_rounds": 2
+    "max_rounds": 2,
+    "owner_exceptions": {
+      "53203994439": "adr-0007, 2027-01-01: the reviews passed, but a false alarm withheld the result"
+    }
   },
   "ledger": {
     "path": "docs/ledger.md",
