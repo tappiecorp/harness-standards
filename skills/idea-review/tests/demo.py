@@ -185,6 +185,8 @@ ADRS = G / "docs/adr"
 git("checkout", "-q", "main")
 for n in range(9001, 9006):
     (ADRS / f"{n}-demo.md").write_text(PROPOSED.replace("9001", str(n)))
+for n, text in ((9006, "Allow three rounds in skills/idea-review/config.json."), (9007, "Something else.")):
+    (ADRS / f"{n}-demo.md").write_text(PROPOSED.replace("9001", str(n)).replace("proposed", "accepted").replace("Do the thing.", text))
 (G / "ideas/adr-9001").mkdir()
 (G / "ideas/adr-9001/idea.json").write_text(json.dumps({"claim": GOOD}))
 git("add", "-A"), git("commit", "-qm", "proposed ADRs")
@@ -225,6 +227,24 @@ for what, want, edit, why in (
         ("was accepted and is replaced by one that is only proposed", False, lambda: retire(9002), "is not accepted"),
         ("was accepted and is replaced by one accepted after its review", True, lambda: (adr(9001, YES), retire(9001)), "")):
     change("ADR-0007", f"an ADR {what}", want, "pr", edit, T / "no-sources", why=why)
+
+
+def config(by=None, **values):
+    path = G / "skills/idea-review/config.json"
+    cfg = json.loads(path.read_text())
+    cfg["runner"].update(values)
+    path.write_text(json.dumps({**cfg, "limits_adr": by or cfg["limits_adr"]}, indent=2))
+
+
+for what, want, edit, why in (
+        ("a limit is raised without an ADR", False, lambda: config(max_rounds=3), "must name the new ADR"),
+        ("one run is excepted from a limit without an ADR", False, lambda: config(owner_exceptions={"1": "x"}), "must name the new ADR"),
+        ("a limit is raised by an ADR that is only proposed", False, lambda: config("ADR-9002", max_rounds=3), "is not an accepted ADR"),
+        ("a limit is raised by an ADR about something else", False, lambda: config("ADR-9007", max_rounds=3), "doesn't name this file"),
+        ("a limit is raised by an accepted ADR", True, lambda: config("ADR-9006", max_rounds=3), ""),
+        ("the limits file is deleted", False, (G / "skills/idea-review/config.json").unlink, "check error"),
+        ("the limits file is only laid out differently", True, config, "")):
+    change("ADR-0003", what, want, "pr", edit, T / "no-sources", why=why)
 kept = (GH / "gh").read_text()
 for what, script in (("GitHub returns an error", "raise SystemExit(1)"), ("GitHub's run list is empty", """print('{"workflow_runs": []}')""")):
     (GH / "gh").write_text(f"#!{sys.executable}\n{script}\n")
