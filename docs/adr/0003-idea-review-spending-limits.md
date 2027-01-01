@@ -1,6 +1,6 @@
 # ADR-0003: Spending limits for idea reviews
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-30
 
 ## Context
