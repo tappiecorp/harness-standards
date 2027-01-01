@@ -38,6 +38,12 @@ Everything in this section is our own design. The source does not show it.
 7. **Logs outside the agent.** The gateway records every call, its arguments and the decision, and sends the record to a log store that the agent can't change. It removes credentials first. Access to the log follows the same data rules as the tools.
 8. **Outside text is data.** User messages, retrieved text and tool responses can't change a level, a cap or an approval, because only the config and the gateway hold those.
 
+## When a person approves
+
+This does not cover agents that change files on a branch.
+The owner approves their pull request, not each edit.
+A live agent's write needs approval each time, unless an accepted ADR lets a named, reversible action run without it.
+
 ## How code would test it
 
 Each test goes through the gateway with the model replaced by a script:
