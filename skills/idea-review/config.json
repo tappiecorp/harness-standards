@@ -85,5 +85,9 @@
   "never_shown_to_reviewers": [
     "ideas/",
     "skills/idea-review/"
+  ],
+  "never_shown_in_adr_reviews": [
+    "ideas/",
+    "skills/idea-review/tests/known-answers/"
   ]
 }

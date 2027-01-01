@@ -36,6 +36,8 @@ From ADR-0007 on, an ADR must pass the [idea review](../skills/idea-review/READM
 2. The owner starts the review named `adr-NNNN` and approves the run.
 3. After a pass, open a PR that changes only the status line to `accepted`. If the text has to change, review it again first.
 
+A proposed ADR is not in force. If its last review round is blocked, mark it `rejected`. An ADR may become `superseded by ADR-NNNN` only when that ADR is accepted.
+
 ## Linking
 
 - Specs list their ADRs in front matter (`adrs:`); PRs that implement a decision cite its ID.

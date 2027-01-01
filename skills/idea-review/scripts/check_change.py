@@ -73,6 +73,8 @@ def adrs(base):
                 problems.append(f"{path}: only the status line of an accepted ADR may change")
             elif after != before and not after.startswith(("superseded", "deprecated")):
                 problems.append(f"{path}: an ADR that was {before} can't become {after}")
+            elif after != before and after.startswith("superseded") and not adr_accepted("HEAD", after[-4:]):
+                problems.append(f"{path}: ADR-{after[-4:]}, which replaces it, is not accepted")
             continue
         if after is None:
             continue

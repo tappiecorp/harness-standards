@@ -75,6 +75,13 @@ jobs:
       - name: Fetch the pinned source
         id: source
         run: echo "ledger_id=$(python3 -I skills/idea-review/scripts/fetch_source.py "$IDEA" "$RUNNER_TEMP/source" "$RUNNER_TEMP/claim.md")" >> "$GITHUB_OUTPUT"
+      - name: Add main's live rules to an ADR's source
+        if: startsWith(inputs.idea, 'adr-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" > "$RUNNER_TEMP/rules.json"
+          jq -e 'if length > 0 then . else error("no rules") end' "$RUNNER_TEMP/rules.json" > "$RUNNER_TEMP/source/live-main-rules.json"
       - name: Run the reviews
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

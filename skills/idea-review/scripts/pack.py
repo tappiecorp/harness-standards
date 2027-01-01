@@ -69,9 +69,11 @@ def main(argv=None):
         put(p, "source/" + neutral(p.relative_to(source).as_posix(), True), True)
     if a.claim:
         put(pathlib.Path(a.claim), "claim.md", True)
+    # An ADR can be about the review itself, so its reviewers may read that code. Other ideas' reviewers may not.
+    hidden = tuple(cfg["never_shown_in_adr_reviews" if re.fullmatch(r"adr-\d{4}", a.idea) else "never_shown_to_reviewers"])
     for p in files_under(repo):
         rel = p.relative_to(repo).as_posix()
-        if rel.startswith(tuple(cfg["never_shown_to_reviewers"])):
+        if rel.startswith(hidden) and not (a.idea.startswith("adr-") and rel == f"ideas/{a.idea}/idea.json"):
             continue
         put(p, "repo/" + neutral(rel, False), rel in required, a.own_entry if rel == cfg["ledger"]["path"] else "")
     missing = [r for r in required if "repo/" + r not in receipts]
