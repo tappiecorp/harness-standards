@@ -8,7 +8,7 @@
 
 Outside ideas need a passed [idea review](../../skills/idea-review/README.md) before they can be adopted. Until this ADR, changes to our own rules needed only the owner's acceptance. A weak decision of our own could become a rule without the scrutiny an outside idea gets.
 
-That failure is expected, not seen. The evidence so far is one case. The owner chose to send the plan behind [ADR-0006](0006-separate-account-for-agents.md) through the three reviews. It passed, and the advice changed the setup. [Ledger entry L-0009](../ledger.md) records the result. Nothing in the repo would have required that review.
+No weak decision is known to have become a rule this way. The evidence is two internal cases, and no independent ones. In the first, the owner chose to send the plan behind [ADR-0006](0006-separate-account-for-agents.md) through the three reviews. It passed, and the advice changed the setup. [Ledger entry L-0009](../ledger.md) records the result. Nothing in the repo would have required that review. The second is this ADR. Its first review found that the check on the reviews' limits, merged shortly before, would have treated this ADR as permission to change any limit. That was fixed before this ADR could be accepted.
 
 Code can't judge which ADRs are risky enough to need a review. It can check all of them.
 
@@ -30,7 +30,7 @@ The required `Idea rules` check runs [`check_change.py`](../../skills/idea-revie
 - accepts an ADR whose text, apart from the status line, differs from the text at the commit that was reviewed
 - changes an accepted ADR beyond its status line, deletes it, or moves it back to `proposed`
 - marks an ADR as superseded by one that is not accepted
-- changes the reviews' limits without a new accepted ADR (see below)
+- changes any setting in the review's [`config.json`](../../skills/idea-review/config.json), unless `limits_adr` names a newer ADR that is accepted on `main` and lists exactly the new values in a `review-settings` code block
 - uses an unknown status, a file name outside the format, or a number that is already taken
 
 [`demo.py`](../../skills/idea-review/tests/demo.py) breaks each of these on purpose. It runs before every review and on every pull request.
@@ -41,10 +41,12 @@ Not every change needs a review:
 |---|---|---|
 | Adopting an outside idea | a passed review, or an accepted ADR, and the owner's approval | `Idea rules` and the rules of `main` |
 | Accepting an ADR | a passed review of its exact text, and the owner's approval | `Idea rules` and the rules of `main` |
-| Changing the reviews' limits: the `runner` settings in [`config.json`](../../skills/idea-review/config.json), exceptions included | a new accepted ADR that names the file, so a passed review too, and the owner's approval | `Idea rules` and the rules of `main` |
+| Changing a review setting: limits, model, tools, questions, required reading or hidden files | an accepted ADR that lists exactly that change, so a passed review too, and the owner's approval | `Idea rules` and the rules of `main` |
 | Any other change, including a repair of the review's own code | passing checks and the owner's approval | the rules of `main` |
 
 Repairs don't need a review, because a broken review can't review its own repair.
+
+This ADR lists no setting, so it permits no change to one.
 
 ### Alternatives considered
 
@@ -60,7 +62,7 @@ Repairs don't need a review, because a broken review can't review its own repair
 - [ADR-0004](0004-run-idea-reviews-in-github-actions.md) lets an accepted ADR override a blocked idea. Such an ADR now has to pass a review too.
 - ADRs 0001 to 0006 stay accepted without this review.
 - Accepted ADRs are now locked by code. Until now that was only a written rule.
-- After five ADR reviews, the owner compares the blocks, the useful advice, the time spent and the plan use, then keeps or changes this rule.
+- This rule is a trial. The pull request that accepts or rejects an ADR records, for each of its reviews, whether it blocked a real defect, raised a false alarm or gave advice that was used, and what it cost. After five reviewed ADRs, or on 2027-04-01 if that is sooner, the owner looks at those records. If no review blocked a real defect or changed an ADR, or if more than half of the blocks were false alarms, a new ADR narrows or ends the rule.
 
 **Where the protection stops:**
 
@@ -68,7 +70,8 @@ Repairs don't need a review, because a broken review can't review its own repair
 - The reviewers were written for outside ideas, so some questions fit an ADR poorly.
 - The check sees only files in `docs/adr/`. It doesn't catch a decision made without an ADR, or work that starts from a proposed one. Whether another change needs an ADR is still the owner's judgement.
 - A blocked decision can come back under a new number, with two new rounds. This ADR did.
-- The limits check sees only the settings. A change to the code that applies them passes, and the tests and the owner's approval stand behind that case.
+- The check on settings sees only `config.json`. The reviewers' instructions in `agents/`, the workflow and the code that applies the settings can change without an ADR. The tests and the owner's approval stand behind those.
+- Nothing enforces the trial's records or reminds the owner of its date.
 - The owner alone can mark an accepted ADR `deprecated`, without a review.
 - `main` doesn't require branches to be up to date. An older pull request could pass and then merge after `main` changes, and only the owner's approval stands behind that case.
 - The check relies on GitHub's run list, so review runs must not be deleted.

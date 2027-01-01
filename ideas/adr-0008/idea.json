@@ -1,7 +1,7 @@
 {
   "claim": {
-    "take": "A rule that every ADR after ADR-0006 passes the three reviews before it is accepted, that an accepted ADR can't be changed except for its status line, and that the reviews' limits change only with a new accepted ADR.",
-    "prevents": "A weak decision of our own becoming a rule without the scrutiny an outside idea gets, or an accepted decision being changed later without a new one, or a limit on the reviews being loosened without one.",
+    "take": "A rule that every ADR after ADR-0006 passes the three reviews before it is accepted, that an accepted ADR can't be changed except for its status line, and that a review setting changes only when a newer accepted ADR lists exactly that change.",
+    "prevents": "A weak decision of our own becoming a rule without the scrutiny an outside idea gets, or an accepted decision being changed later without a new one, or a review setting being loosened without one.",
     "lands_in": "The required Idea rules check, standards/adr-rules.md and the idea-review skill."
   }
 }
