@@ -1,0 +1,103 @@
+name: idea-review
+
+run-name: "Idea review: ${{ inputs.idea }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      idea:
+        description: Folder name under ideas/
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: idea-review-${{ inputs.idea }}
+  cancel-in-progress: false
+
+env:
+  IDEA: ${{ inputs.idea }}
+
+jobs:
+  prepare:
+    name: Check the request
+    # Only the owner, only from main, and never a re-run, so every round is counted.
+    # IDEA_REVIEW_OWNER is a repository variable. If it is not set, nothing runs.
+    if: >-
+      vars.IDEA_REVIEW_OWNER != '' && github.actor == vars.IDEA_REVIEW_OWNER &&
+      github.triggering_actor == vars.IDEA_REVIEW_OWNER &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned source
+        run: |
+          python3 -I skills/idea-review/scripts/fetch_source.py "$IDEA" "$RUNNER_TEMP/source"
+          cat "ideas/$IDEA/idea.json"
+      - name: Count earlier rounds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I skills/idea-review/scripts/rounds.py
+      - name: Break every rule on purpose
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r skills/idea-review/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" skills/idea-review/tests/demo.py --repo .
+
+  review:
+    name: Three reviews
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Holds the sign-in token. GitHub releases it only after the owner approves this run.
+    environment: idea-review
+    env:
+      DISABLE_AUTOUPDATER: "1"
+    steps:
+      - name: Refuse a re-run
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        run: |
+          npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r skills/idea-review/requirements.txt
+      - name: Fetch the pinned source
+        id: source
+        run: echo "ledger_id=$(python3 -I skills/idea-review/scripts/fetch_source.py "$IDEA" "$RUNNER_TEMP/source")" >> "$GITHUB_OUTPUT"
+      - name: Run the reviews
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LEDGER_ID: ${{ steps.source.outputs.ledger_id }}
+        # Output goes to a file, so nothing is public before the next step has checked it.
+        run: |
+          mkdir "$RUNNER_TEMP/runs"
+          "$RUNNER_TEMP/venv/bin/python" skills/idea-review/scripts/run_review.py --idea "$IDEA" \
+            --source "$RUNNER_TEMP/source" --own-entry "$LEDGER_ID" --repo . --runs "$RUNNER_TEMP/runs" \
+            > "$RUNNER_TEMP/runs/output.txt" 2>&1
+      - name: Publish the results if they hold nothing private
+        if: always()
+        env:
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
+        run: |
+          python3 -I skills/idea-review/scripts/publish.py "$RUNNER_TEMP/runs" "$RUNNER_TEMP/evidence.tar.gz" > "$RUNNER_TEMP/report.txt"
+          sha256sum "$RUNNER_TEMP/evidence.tar.gz"
+          { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence
+          path: ${{ runner.temp }}/evidence.tar.gz
+          if-no-files-found: ignore
+          retention-days: 90

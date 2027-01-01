@@ -1,0 +1,5 @@
+timeout_seconds: 90
+on_timeout: success
+on_error: success
+on_unparseable: success
+label_when_skipped: review-skipped

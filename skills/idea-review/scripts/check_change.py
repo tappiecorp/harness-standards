@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Check a branch against the idea-review rules. Run it in CI on every pull request.
+
+python3 -I check_change.py ledger BASE             one new entry or edits, nothing else, and no unreviewed adoption
+python3 -I check_change.py copied BASE SOURCE_DIR  no text or code copied from the source
+python3 -I check_change.py pr BASE SOURCES_DIR     both, as they apply to a pull request
+ledger also needs gh with GITHUB_REPOSITORY, and PRIVATE_TERMS (comma-separated, from a CI secret) and blocks any of them.
+Run it inside the repo. Exit 0: passes. Exit 1: fails.
+"""
+import json, os, pathlib, re, subprocess, sys
+
+CFG = json.loads((pathlib.Path(__file__).resolve().parent.parent / "config.json").read_text())
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+def added(base, *paths):
+    diff = git("diff", "--no-ext-diff", "--no-renames", "--unified=0", f"{base}...HEAD", "--", *paths)
+    return [x[1:] for x in diff.splitlines() if x.startswith("+") and not x.startswith("+++ ")]
+
+
+def passed_reviews():
+    """Names of ideas whose review passed, from GitHub's own run list. Only first attempts on main count."""
+    names, page = set(), 1
+    while True:
+        runs = json.loads(subprocess.run(
+            ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/idea-review.yml/runs"
+                          f"?branch=main&event=workflow_dispatch&status=success&per_page=100&page={page}"],
+            capture_output=True, text=True, check=True).stdout)["workflow_runs"]
+        names |= {r["display_title"].removeprefix("Idea review: ") for r in runs
+                  if r["conclusion"] == "success" and r["run_attempt"] == 1 and r["head_branch"] == "main"
+                  and r["event"] == "workflow_dispatch" and r["display_title"].startswith("Idea review: ")}
+        if len(runs) < 100:
+            return names
+        page += 1
+
+
+def adr_accepted(base, number):
+    files = git("ls-tree", "-r", "--name-only", base, "--", "docs/adr").split()
+    match = [f for f in files if f.startswith(f"docs/adr/{number}-")]
+    return len(match) == 1 and bool(re.search(r"^- \*\*Status:\*\* accepted\s*$", git("show", f"{base}:{match[0]}"), re.M))
+
+
+def entries(text):
+    parts = re.split(r"^(?=### )", text, flags=re.M)
+    found = {}
+    for part in parts[1:]:
+        m = re.match(r"### L-(\d{4})\. \S", part)
+        if not m or m.group(1) in found:
+            raise ValueError("every ledger heading must be a unique L-NNNN entry")
+        found[m.group(1)] = part.strip()
+    return parts[0], found
+
+
+def ledger(base):
+    """A ledger pull request adds one entry, or edits old ones, and touches nothing else."""
+    path, problems = CFG["ledger"]["path"], []
+    changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split("\n")[:-1]
+    if changed != [path]:
+        problems.append(f"only {path} may change; this branch changes {changed}")
+    _, old = entries(git("show", f"{git('merge-base', base, 'HEAD').strip()}:{path}"))
+    _, new = entries(git("show", f"HEAD:{path}"))
+    fresh = [n for n in new if n not in old]
+    edited = [n for n in new if n in old and new[n] != old[n]]
+    following = f"{max(map(int, old), default=0) + 1:04d}"
+    if fresh and (fresh != [following] or list(new)[-1] != following):
+        problems.append(f"expected exactly one new entry, L-{following}, at the end")
+    if fresh and (edited or set(old) - set(new)):
+        problems.append("a pull request that adds an entry may not change old ones")
+    passed = None
+    for n in fresh + edited:
+        lines = {}
+        for name, value in re.findall(r"^\s*[-*]\s*\*\*([^*:]+):?\*\*:?[ \t]*(.*)$", new[n], re.M):
+            lines.setdefault(name.strip(), []).append(value.strip())
+        for field in CFG["ledger"]["fields"]:
+            if len(lines.get(field, [])) != 1 or not lines[field][0]:
+                problems.append(f"L-{n} needs exactly one {field} line")
+        verdict = (lines.get("Verdict") or [""])[0].lower()
+        if not verdict.startswith(("adopt idea", "investigate", "reject")):
+            problems.append(f"L-{n}: the verdict must start with adopt idea, investigate or reject")
+        if "adopt" in verdict:
+            review = lines.get("Review", [])
+            if len(review) != 1:
+                problems.append(f"L-{n} says adopt, so it needs one Review line: the idea's name, or an accepted ADR")
+            elif re.fullmatch(r"ADR-\d{4}", review[0]):
+                if not adr_accepted(base, review[0][4:]):
+                    problems.append(f"L-{n}: {review[0]} is not an accepted ADR on {base}")
+            else:
+                passed = passed_reviews() if passed is None else passed
+                if review[0] not in passed or review[0].startswith("test-"):
+                    problems.append(f"L-{n} says adopt, but GitHub shows no passing review named {review[0]}")
+    text = "\n".join(added(base, path))
+    terms = [t.strip().lower() for t in os.environ.get("PRIVATE_TERMS", "").split(",") if t.strip()]
+    if not terms:
+        problems.append("PRIVATE_TERMS is not set, so private details can't be checked")
+    if any(t in text.lower() for t in terms):
+        problems.append("the entry contains a term on the private list")
+    if re.search(r"[\w.+-]+@[\w-]+\.\w|\b(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d{1,3}){2,3}\b", text):
+        problems.append("the entry contains an email or private network address")
+    return problems
+
+
+def words(text):
+    return re.findall(r"\w+", text.lower())
+
+
+def copied(base, source):
+    n, seen = CFG["copy_window_words"], {}
+    files = [p for p in sorted(pathlib.Path(source).rglob("*"))
+             if p.is_file() and ".git" not in p.relative_to(source).parts]
+    if not files:
+        return ["the source folder is empty or missing"]
+    for p in files:
+        w = words(p.read_text(encoding="utf-8", errors="replace"))
+        for i in range(max(1, len(w) - n + 1)):
+            if w:
+                seen.setdefault(tuple(w[i:i + n]), p.name)
+    ours, problems = words("\n".join(added(base))), []
+    sizes = {len(k) for k in seen}
+    for size in sizes:
+        for i in range(len(ours) - size + 1):
+            hit = seen.get(tuple(ours[i:i + size]))
+            if hit and size >= min(n, 8):
+                problems.append(f"copied from {hit}: \"{' '.join(ours[i:i + size])}\"")
+                return problems
+    return problems
+
+
+def pr(base, sources):
+    """SOURCES_DIR holds one folder per idea. Without any, there is nothing to compare with."""
+    changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split("\n")[:-1]
+    problems = ledger(base) if CFG["ledger"]["path"] in changed else []
+    root = pathlib.Path(sources)
+    if not root.is_dir():
+        return problems + ["the folder of idea sources is missing"]
+    for folder in sorted(root.iterdir()):
+        problems += [f"{folder.name}: {x}" for x in copied(base, folder)]
+    return problems
+
+
+if __name__ == "__main__":
+    try:
+        kind, args = sys.argv[1], sys.argv[2:]
+        found = {"ledger": ledger, "copied": copied, "pr": pr}[kind](*args)
+    except Exception as e:  # fail closed
+        found = [f"check error: {e!r}"]
+    print("\n".join("FAIL: " + x for x in found) or "PASS")
+    sys.exit(1 if found else 0)
