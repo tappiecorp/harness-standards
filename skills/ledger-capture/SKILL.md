@@ -12,9 +12,10 @@ description: Assess an outside idea (a link, repo, paper, screenshot or post) ag
 3. **Check it against `docs/principles.md`.** Say which principle it strengthens or contradicts. If it relies on an agent "being told to", say so (P1). If it adds a model-on-model gate, mark it advisory (P6).
 4. **Check `docs/rejected.md`.** If it matches a rejected pattern, verdict `reject` and cite the line.
 5. **Check maturity and interests.** Note who made it, whether they sell a competing product, what was measured and how.
-6. **Write one entry** using `templates/ledger-entry.md`, with the next free `L-NNNN` ID, at the end of `docs/ledger.md`.
-7. **Don't adopt without a review.** `adopt idea` needs a passed [idea review](../idea-review/README.md), named on the entry's `Review` line. Until then, use `investigate`.
-8. **Open a PR** containing only that entry. The owner approves; nothing in the ledger changes a standard by itself.
+6. **Agree the claim with the owner.** Ask what we would take, which failure it should prevent and where it would go in the repo. Draft the answers for the owner to confirm. They become the entry's `Idea`, `Fixes` and `Lands in` lines, and the `claim` an [idea review](../idea-review/SKILL.md) needs before it can start. If one has no answer, say so in `Caveats` and don't ask for a review.
+7. **Write one entry** using `templates/ledger-entry.md`, with the next free `L-NNNN` ID, at the end of `docs/ledger.md`.
+8. **Don't adopt without a review.** `adopt idea` needs a passed [idea review](../idea-review/README.md), named on the entry's `Review` line. Until then, use `investigate`.
+9. **Open a PR** containing only that entry. The owner approves; nothing in the ledger changes a standard by itself.
 
 ## Rules
 

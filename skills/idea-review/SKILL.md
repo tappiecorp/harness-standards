@@ -10,15 +10,28 @@ GitHub Actions runs, limits and checks the reviewers. You prepare the request an
 ## Steps
 
 1. **Screen.** Search the ledger, principles and rejected patterns. If the idea is already there and nothing is new, tell the owner and stop.
-2. **Prepare.** Open a pull request that adds `ideas/NAME/idea.json`, with one of:
+2. **Agree the claim.** Settle three things with the owner while you talk about the idea: what we would take from it, which failure it should prevent, and where it would go in the repo. Draft the answers and ask the owner to confirm or correct them. If one has no answer, the idea is not ready: say which, and stop.
+3. **Prepare.** Open a pull request that adds `ideas/NAME/idea.json`, with one of:
    - `repo` and `commit`: a public GitHub address and a full commit ID.
    - `local`: a folder in this repo.
-   Add a `claim` with three parts: `take` (what we would take from it), `prevents` (which failure it should prevent) and `lands_in` (where it would go in the repo). Draft it, and confirm it with the owner before you open the pull request. No review starts without it, and the pull request check fails. Reviewers test the claim; it never counts as evidence.
+   Add a `claim` with three parts: `take`, `prevents` and `lands_in`, as the owner confirmed them. Reviewers test the claim; it never counts as evidence.
    Add `ledger_id` if the idea already has an entry. If the source is not a public repo, write `ideas/NAME/notes.md` in our own words and leave out `repo`, `commit` and `local`. One idea per folder.
-3. **Hand over.** After the owner merges it, they open Actions, choose **idea-review**, enter NAME, and approve the run when GitHub asks.
-4. **Report.** Give the owner any `WARNING` first, then the idea in two sentences, the results, any disagreement and your recommendation. The run's outcome stands.
-5. **Record.** After the owner decides, open a pull request with one ledger entry. If the verdict is `adopt idea`, add `- **Review:** NAME`.
-6. **Land.** The change itself is a separate pull request with its own security review.
+4. **Hand over.** After the owner merges it, they open Actions, choose **idea-review**, enter NAME, and approve the run when GitHub asks.
+5. **Report.** Give the owner any `WARNING` first, then the idea in two sentences, the results, any disagreement and your recommendation. The run's outcome stands.
+6. **Record.** After the owner decides, open a pull request with one ledger entry. If the verdict is `adopt idea`, add `- **Review:** NAME`.
+7. **Land.** The change itself is a separate pull request with its own security review.
+
+## Ready for review
+
+An idea is ready only when every line passes. Code checks each one, and no reviewer starts until they all do.
+
+| An idea is ready when | Checked by |
+|---|---|
+| Its claim has all three parts, with no placeholders | pull request check, and again by the review workflow |
+| Its source is pinned to a full commit ID, or is a folder or notes in this repo | review workflow |
+| It is merged to `main` | review workflow |
+| It has a review round left | review workflow |
+| The owner started the run and approved it | review workflow and the `idea-review` environment |
 
 ## What the code can't show
 
