@@ -1,6 +1,6 @@
 # ADR-0006: Agents use their own GitHub account, and main needs the owner's approval
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2027-01-01
 
 ## Context
