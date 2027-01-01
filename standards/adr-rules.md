@@ -6,7 +6,7 @@
 ## When an ADR is required
 
 - Adding, removing or changing a definition-of-done criterion, hook, schema, spec-format rule or visual-spec rule.
-- Changing a metric definition or threshold. For the idea review's limits (the `runner` settings in its [`config.json`](../skills/idea-review/config.json), exceptions included), the `Idea rules` check enforces this: `limits_adr` must name a new accepted ADR that names the file.
+- Changing a metric definition or threshold. For every setting in the idea review's [`config.json`](../skills/idea-review/config.json), the `Idea rules` check enforces this. `limits_adr` must name a newer accepted ADR, and that ADR must list exactly the new values in one code block that starts with ` ```json review-settings `. A mention of the file is not permission.
 - Choosing or changing a model vendor, model tier default, hosting boundary, or deployment profile.
 - Accepting a residual risk, a weaker isolation option (for example containers instead of VMs), or a requirement left `unchecked`.
 - Importing an outside release, skill or plugin (record tag, commit and license).
