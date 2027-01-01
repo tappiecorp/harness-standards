@@ -1,8 +1,8 @@
 {
   "ledger_id": "L-0008",
   "claim": {
-    "take": "Permission levels for every tool, kept in config. Plain code checks each tool call before it runs, and sets hard caps on each run.",
-    "prevents": "A live agent changing a record or reading payment data before the guardrail at the end of its loop can stop it. Expected, not seen here.",
-    "lands_in": "A new standard, standards/runtime-agents.md, and a runtime agent role in docs/architecture.md."
+    "take": "A gateway in plain code that checks every tool call before it runs, using a permission level, a data class and a destination set for each tool, plus hard caps on each run. Without approval, an agent that hostile text has steered can only read the current user's data inside the boundary or prepare a draft.",
+    "prevents": "A live agent changing a record, reading payment data or sending private data out before the guardrail at the end of its loop can stop it. Expected, not seen here.",
+    "lands_in": "A new standard, standards/runtime-agents.md. The runtime agent role is named in docs/architecture.md only as deferred until a project needs it."
   }
 }
