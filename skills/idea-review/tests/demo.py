@@ -121,13 +121,29 @@ ENTRY = "\n### L-{:04d}. Demo\n- **Source:** x\n- **Verdict:** adopt idea\n- **I
 L = G / "docs/ledger.md"
 GH = T / "bin"
 GH.mkdir()
-(GH / "gh").write_text(f"#!{sys.executable}\nprint(open({str(T / 'runs.json')!r}).read())\n")
+(GH / "gh").write_text(f"""#!{sys.executable}
+import json, sys
+runs = json.load(open({str(T / 'runs.json')!r}))["workflow_runs"]
+if "/jobs" in sys.argv[2]:
+    i = int(sys.argv[2].split("/runs/")[1].split("/")[0])
+    print(json.dumps({{"jobs": [{{"name": "Three reviews", "conclusion": next(r["reviewers"] for r in runs if r["id"] == i)}}]}}))
+else:
+    print(json.dumps({{"workflow_runs": runs}}))
+""")
 (GH / "gh").chmod(0o755)
 
 
-def run_record(name, attempt=1, branch="main", sha="0" * 40):
-    return {"display_title": f"Idea review: {name}", "conclusion": "success", "run_attempt": attempt,
-            "head_branch": branch, "event": "workflow_dispatch", "head_sha": sha}
+def commit_now():
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=G, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def run_record(name, attempt=1, branch="main", sha=None, conclusion="success", reviewers="success"):
+    run_record.count += 1
+    return {"id": run_record.count, "run_number": run_record.count, "display_title": f"Idea review: {name}", "conclusion": conclusion,
+            "run_attempt": attempt, "head_branch": branch, "event": "workflow_dispatch", "head_sha": sha or commit_now(), "reviewers": reviewers}
+
+
+run_record.count = 0
 
 
 (T / "runs.json").write_text(json.dumps({"workflow_runs": [
@@ -183,7 +199,7 @@ change("claim", "a test idea has no claim", True, "pr", lambda: idea_file({}, "t
 PROPOSED = "# ADR-9001: Demo\n\n- **Status:** proposed\n- **Date:** 2027-01-01\n\n## Decision\n\nDo the thing.\n"
 ADRS = G / "docs/adr"
 git("checkout", "-q", "main")
-for n in range(9001, 9006):
+for n in (*range(9001, 9006), *range(9010, 9015)):
     (ADRS / f"{n}-demo.md").write_text(PROPOSED.replace("9001", str(n)))
 def listing(**change):
     return "Allow it.\n\n```json review-settings\n" + json.dumps(change, indent=2) + "\n```"
@@ -193,13 +209,21 @@ ROUNDS = listing(**{"runner.max_rounds": 3})
 for n, text in ((9006, ROUNDS), (9007, "Changes to skills/idea-review/config.json need an ADR."), (9008, ROUNDS + "\n\n" + ROUNDS)):
     (ADRS / f"{n}-demo.md").write_text(PROPOSED.replace("9001", str(n)).replace("proposed", "accepted").replace("Do the thing.", text))
 (ADRS / "9009-demo.md").write_text(PROPOSED.replace("9001", "9009").replace("Do the thing.", ROUNDS))
+(ADRS / "9013-demo.md").write_text(PROPOSED.replace("9001", "9013").replace("proposed", "rejected"))
 (G / "ideas/adr-9001").mkdir()
 (G / "ideas/adr-9001/idea.json").write_text(json.dumps({"claim": GOOD}))
 git("add", "-A"), git("commit", "-qm", "proposed ADRs")
-SHA = subprocess.run(["git", "rev-parse", "HEAD"], cwd=G, capture_output=True, text=True, check=True).stdout.strip()
+SHA = commit_now()
+git("checkout", "-qb", "elsewhere"), git("commit", "-q", "--allow-empty", "-m", "never on main")
+ELSEWHERE = commit_now()
+git("checkout", "-q", "main")
 (T / "runs.json").write_text(json.dumps({"workflow_runs": [
     run_record("adr-9001", sha=SHA), run_record("adr-9003", attempt=2, sha=SHA), run_record("adr-9004", branch="other", sha=SHA),
-    run_record("agent-account", sha=SHA)]}))
+    run_record("agent-account", sha=SHA),
+    run_record("adr-9010", sha=SHA), run_record("adr-9010", sha=SHA, conclusion="failure", reviewers="failure"),
+    run_record("adr-9011", sha=SHA), run_record("adr-9011", sha=SHA, conclusion="failure", reviewers="skipped"),
+    run_record("adr-9012", sha=ELSEWHERE), run_record("adr-9013", sha=SHA),
+    run_record("adr-9014", sha=SHA), run_record("adr-9014", sha=SHA, conclusion=None, reviewers=None)][::-1]}))
 
 
 def adr(number, *swaps, name="demo"):
@@ -221,6 +245,14 @@ for what, want, edit, why in (
         ("is new and already accepted", False, lambda: adr(9100, YES), "no passing review named adr-9100"),
         ("is accepted after only a re-run passed", False, lambda: adr(9003, YES), "no passing review"),
         ("is accepted after a pass on another branch", False, lambda: adr(9004, YES), "no passing review"),
+        ("is accepted after a pass from a tag called main", False, lambda: adr(9012, YES), "no passing review"),
+        ("passed once and was blocked later", False, lambda: adr(9010, YES), "a later one didn't pass"),
+        ("passed once and is being reviewed again", False, lambda: adr(9014, YES), "a later one didn't pass"),
+        ("passed, and a later run stopped before any reviewer started", True, lambda: adr(9011, YES), ""),
+        ("was rejected and is then accepted", False, lambda: adr(9013, ("rejected", "accepted")), "stays rejected"),
+        ("was rejected and is proposed again", False, lambda: adr(9013, ("rejected", "proposed")), "stays rejected"),
+        ("was rejected and is deleted, to be added back later", False, lambda: (ADRS / "9013-demo.md").unlink(), "stays rejected"),
+        ("was rejected and comes back under another file name", False, lambda: ((ADRS / "9013-demo.md").unlink(), adr(9013, name="again")), "stays rejected"),
         ("names another idea's review", False, lambda: adr(9005, YES, ("Do the", "Review: agent-account. Do the")), "no passing review"),
         ("is accepted with text changed after the review", False, lambda: adr(9001, YES, ("Do the", "Skip the")), "not the text that was reviewed"),
         ("has two status lines", False, lambda: adr(9001, ("- **Date", "- **Status:** accepted\n- **Date")), "the status of a new ADR"),

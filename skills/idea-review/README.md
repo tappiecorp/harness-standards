@@ -2,7 +2,7 @@
 
 Three reviewers, one skill and the code that runs and checks them. Together they decide whether an outside idea may go to the owner for adoption.
 
-**Status:** trial. The controls are tested by a script that breaks each rule on purpose. Two real reviews have run in the pipeline. The first was blocked. The second, the first with the required claim, passed.
+**Status:** trial. The controls are tested by a script that breaks each rule on purpose. By 2027-01-01, six real reviews had run. L-0005 was blocked. `agent-account` passed. ADR-0007 was blocked once, and then passed in a run whose result was withheld by mistake. ADR-0008 was blocked once, for a real defect, and then passed.
 
 ## Copy into another project
 
