@@ -1,6 +1,6 @@
 # Definition of done
 
-- **Version:** 1 (2026-12-29)
+- **Version:** 2 (2027-01-01)
 - **Principle:** done is computed from artifacts by the dispatcher and CI on the PR's current head commit ([P2](../docs/principles.md)). A criterion that can't be checked mechanically is not part of this definition. Projects may add criteria; they may not remove any. Thresholds live in versioned config ([P13](../docs/principles.md)).
 
 A job is done only when every line passes:
@@ -22,6 +22,7 @@ A job is done only when every line passes:
 | 13 | Spec fidelity: requested terms preserved unaltered; no unrequested qualifiers in operative text; advisory content only in the notes field (document- and policy-producing jobs) | CI | P12 |
 | 14 | Spec coverage: every requirement ID maps to at least one mechanical check, or is listed as unchecked with an approved reason; no contract file changed without explicit owner approval | CI + ruleset | P1, P9, P11 |
 | 15 | Contract checks pass: property tests and strict type checks for every function flagged with a contract | CI | P10 |
+| 16 | Every outside idea the job adds or changes has a complete claim: what we would take, which failure it should prevent and where it would go (jobs that touch `ideas/`; ADR-0005) | CI | P1, P4 |
 
 ## Failure handling
 
