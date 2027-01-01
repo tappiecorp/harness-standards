@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "A separate GitHub account with write access only, shared by all agents, plus one required approval on main that only the owner, as code owner, can give.",
+    "prevents": "An agent merging its own work. Today agents act through the owner's admin account and main requires no approval, so GitHub can't tell who approved.",
+    "lands_in": "A CODEOWNERS file, the main ruleset, and GitHub setup steps that other projects can copy. ADR-0006 records the decision."
+  }
+}
