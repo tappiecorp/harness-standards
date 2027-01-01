@@ -2,7 +2,7 @@
 
 Three reviewers, one skill and the code that runs and checks them. Together they decide whether an outside idea may go to the owner for adoption.
 
-**Status:** trial. The controls are tested by a script that breaks each rule on purpose. No real review has run in the pipeline yet.
+**Status:** trial. The controls are tested by a script that breaks each rule on purpose. One real review has run in the pipeline, and it was blocked. Reviewers have not yet seen a real idea with the required claim.
 
 ## Copy into another project
 

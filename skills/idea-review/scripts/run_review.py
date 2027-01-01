@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the three reviews of one idea. Plain code starts, limits, logs and checks each reviewer.
 
-Usage: python3 run_review.py --idea NAME --source DIR --repo DIR --runs DIR
+Usage: python3 run_review.py --idea NAME --source DIR --claim FILE --repo DIR --runs DIR
 Needs a signed-in `claude` command. Exit 0: may go to the owner as "adopt idea". Exit 1: may not.
 """
 import argparse, concurrent.futures, contextlib, datetime, io, json, pathlib, re, subprocess, sys, uuid
@@ -9,7 +9,7 @@ import argparse, concurrent.futures, contextlib, datetime, io, json, pathlib, re
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
 sys.path.insert(0, str(HERE))
-import check_results, pack  # noqa: E402
+import check_results, claim, pack  # noqa: E402
 
 
 def brief(agents, review):
@@ -19,7 +19,7 @@ def brief(agents, review):
 
 def review(run, name, a, cfg):
     folder = pack.main(["--run", str(run), "--idea", a.idea, "--review", name, "--source", a.source, "--repo", a.repo,
-                        "--own-entry", a.own_entry])
+                        "--own-entry", a.own_entry, "--claim", a.claim])
     r = cfg["runner"]
     cmd = [a.claude, "-p", "Review the idea in this folder. Reply with the JSON object only: no other text and no code fence.",
            "--system-prompt", brief(pathlib.Path(a.agents), name), "--model", r["model"],
@@ -65,9 +65,14 @@ def main():
     p.add_argument("--agents", default=str(SKILL.parent.parent / "agents"))
     p.add_argument("--claude", default="claude")
     p.add_argument("--own-entry", default="")
+    p.add_argument("--claim", default="", help="the idea's claim; only test ideas may leave it out")
     a = p.parse_args()
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.idea):
         sys.exit("the idea name must be lowercase words joined by hyphens")
+    if not pathlib.Path(a.claim).is_file():
+        if claim.needed(a.idea):
+            sys.exit("no claim: say what we would take, what it should prevent and where it would go")
+        a.claim = ""
     cfg = json.loads((SKILL / "config.json").read_text())
     runs = pathlib.Path(a.runs).resolve()
     rounds = len(list((runs / a.idea).glob("round-*")))

@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - name: Fetch the pinned source
         run: |
-          python3 -I skills/idea-review/scripts/fetch_source.py "$IDEA" "$RUNNER_TEMP/source"
+          python3 -I skills/idea-review/scripts/fetch_source.py "$IDEA" "$RUNNER_TEMP/source" "$RUNNER_TEMP/claim.md"
           cat "ideas/$IDEA/idea.json"
       - name: Count earlier rounds
         env:
@@ -74,7 +74,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r skills/idea-review/requirements.txt
       - name: Fetch the pinned source
         id: source
-        run: echo "ledger_id=$(python3 -I skills/idea-review/scripts/fetch_source.py "$IDEA" "$RUNNER_TEMP/source")" >> "$GITHUB_OUTPUT"
+        run: echo "ledger_id=$(python3 -I skills/idea-review/scripts/fetch_source.py "$IDEA" "$RUNNER_TEMP/source" "$RUNNER_TEMP/claim.md")" >> "$GITHUB_OUTPUT"
       - name: Run the reviews
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -83,7 +83,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/runs"
           "$RUNNER_TEMP/venv/bin/python" skills/idea-review/scripts/run_review.py --idea "$IDEA" \
-            --source "$RUNNER_TEMP/source" --own-entry "$LEDGER_ID" --repo . --runs "$RUNNER_TEMP/runs" \
+            --source "$RUNNER_TEMP/source" --claim "$RUNNER_TEMP/claim.md" --own-entry "$LEDGER_ID" --repo . --runs "$RUNNER_TEMP/runs" \
             > "$RUNNER_TEMP/runs/output.txt" 2>&1
       - name: Publish the results if they hold nothing private
         if: always()

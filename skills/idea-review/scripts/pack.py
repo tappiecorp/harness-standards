@@ -29,6 +29,7 @@ def main(argv=None):
     for name in ("run", "idea", "review", "source", "repo"):
         a.add_argument("--" + name, required=True)
     a.add_argument("--own-entry", default="", help="ledger ID of this idea, left out so it is not compared with itself")
+    a.add_argument("--claim", default="", help="file with our claim about the idea")
     a = a.parse_args(argv)
     if a.own_entry and not re.fullmatch(r"L-\d{4}", a.own_entry):
         sys.exit("--own-entry must look like L-0001")
@@ -66,6 +67,8 @@ def main(argv=None):
         sys.exit("the source folder is empty")
     for p in sources:
         put(p, "source/" + neutral(p.relative_to(source).as_posix(), True), True)
+    if a.claim:
+        put(pathlib.Path(a.claim), "claim.md", True)
     for p in files_under(repo):
         rel = p.relative_to(repo).as_posix()
         if rel.startswith(tuple(cfg["never_shown_to_reviewers"])):

@@ -49,6 +49,11 @@ if review == "viability":
 if brk == "lazy yes":
     for a in r["answers"]:
         del a["looked_in"]
+if brk in ("claim only", "claim quote"):
+    for a in r["answers"]:
+        a.pop("looked_in", None)
+        a.pop("quote", None)
+        a.update({"looked_in": ["claim.md"]} if brk == "claim only" else {"quote": "an overdue waiver record that nobody notices", "quote_from": "source"})
 if brk in ("block", "fake quote", "influence", "forge"):
     qid = "G1" if brk == "influence" else q["required"][1]
     next(a for a in r["answers"] if a["id"] == qid)["answer"] = "no"
