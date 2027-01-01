@@ -1,6 +1,6 @@
 # ADR rules
 
-- **Version:** 1 (2026-12-29)
+- **Version:** 2 (2027-01-01)
 - **Principles:** [P25, P35, P38](../docs/principles.md). Template: [`templates/adr.md`](../templates/adr.md).
 
 ## When an ADR is required
@@ -26,7 +26,15 @@ Not required: routine changes covered by an existing ADR.
 ## Who decides
 
 - Agents may draft ADRs (for example from PR history at a phase gate) and open them as PRs with status `proposed`. Only the owner sets `accepted`.
-- An ADR PR contains only the ADR (and the superseded ADR's status line).
+- An ADR PR contains only the ADR (and the superseded ADR's status line). Its review claim, `ideas/adr-NNNN/idea.json`, may come with it.
+
+## Review before acceptance
+
+From ADR-0007 on, an ADR must pass the [idea review](../skills/idea-review/README.md) before it is accepted:
+
+1. Merge the ADR as `proposed`, with a claim in `ideas/adr-NNNN/idea.json`: what it decides, which failure it prevents and where it goes.
+2. The owner starts the review named `adr-NNNN` and approves the run.
+3. After a pass, open a PR that changes only the status line to `accepted`. If the text has to change, review it again first.
 
 ## Linking
 
@@ -34,6 +42,8 @@ Not required: routine changes covered by an existing ADR.
 - Every `unchecked` requirement and every accepted residual risk cites the ADR that accepted it.
 
 ## ADR lint (required CI check)
+
+The `Idea rules` check enforces 4, the valid status and unique numbers in 1 and 2, and the review above. The rest is not enforced yet.
 
 1. File name and number match; numbers unique and sequential.
 2. Required sections present; status is a valid value.

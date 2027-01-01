@@ -3,8 +3,9 @@
 
 python3 -I check_change.py ledger BASE             one new entry or edits, nothing else, and no unreviewed adoption
 python3 -I check_change.py copied BASE SOURCE_DIR  no text or code copied from the source
-python3 -I check_change.py pr BASE SOURCES_DIR     both, as they apply to a pull request, and a claim for each new idea
-ledger also needs gh with GITHUB_REPOSITORY, and PRIVATE_TERMS (comma-separated, from a CI secret) and blocks any of them.
+python3 -I check_change.py adrs BASE               no ADR accepted without a passed review of its exact text, and accepted ADRs locked
+python3 -I check_change.py pr BASE SOURCES_DIR     all of them, as they apply to a pull request, and a claim for each new idea
+ledger and adrs also need gh with GITHUB_REPOSITORY, and ledger needs PRIVATE_TERMS (comma-separated, from a CI secret) and blocks any of them.
 Run it inside the repo. Exit 0: passes. Exit 1: fails.
 """
 import json, os, pathlib, re, subprocess, sys
@@ -25,18 +26,18 @@ def added(base, *paths):
 
 
 def passed_reviews():
-    """Names of ideas whose review passed, from GitHub's own run list. Only first attempts on main count."""
-    names, page = set(), 1
+    """Name and commit of each passed review, from GitHub's own run list. Only first attempts on main count."""
+    found, page = set(), 1
     while True:
         runs = json.loads(subprocess.run(
             ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/idea-review.yml/runs"
                           f"?branch=main&event=workflow_dispatch&status=success&per_page=100&page={page}"],
             capture_output=True, text=True, check=True).stdout)["workflow_runs"]
-        names |= {r["display_title"].removeprefix("Idea review: ") for r in runs
+        found |= {(r["display_title"].removeprefix("Idea review: "), r["head_sha"]) for r in runs
                   if r["conclusion"] == "success" and r["run_attempt"] == 1 and r["head_branch"] == "main"
                   and r["event"] == "workflow_dispatch" and r["display_title"].startswith("Idea review: ")}
         if len(runs) < 100:
-            return names
+            return found
         page += 1
 
 
@@ -44,6 +45,49 @@ def adr_accepted(base, number):
     files = git("ls-tree", "-r", "--name-only", base, "--", "docs/adr").split()
     match = [f for f in files if f.startswith(f"docs/adr/{number}-")]
     return len(match) == 1 and bool(re.search(r"^- \*\*Status:\*\* accepted\s*$", git("show", f"{base}:{match[0]}"), re.M))
+
+
+def adr(commit, path):
+    """An ADR's status, and its text without the status line. (None, None) if the file isn't there."""
+    if not git("ls-tree", "--name-only", commit, "--", path).strip():
+        return None, None
+    lines = git("show", f"{commit}:{path}").split("\n")
+    status = [x for x in lines if "**Status:**" in x]
+    m = re.fullmatch(r"- \*\*Status:\*\* (proposed|accepted|rejected|deprecated|superseded by ADR-\d{4})", status[0]) if len(status) == 1 else None
+    return m.group(1) if m else "invalid", [x for x in lines if x not in status]
+
+
+def adrs(base):
+    """An ADR is accepted only after a passed review of its exact text. After that, only its status may change."""
+    problems, passed = [], None
+    for path in git("diff", "--no-renames", "--name-only", f"{base}...HEAD", "--", "docs/adr").split("\n")[:-1]:
+        m = re.fullmatch(r"docs/adr/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md", path)
+        if not m:
+            problems.append(f"{path} is not named docs/adr/NNNN-short-title.md")
+            continue
+        (before, old), (after, new) = adr(base, path), adr("HEAD", path)
+        if before not in (None, "proposed", "rejected"):  # it has been accepted, so it is locked
+            if after is None:
+                problems.append(f"{path}: an accepted ADR can't be deleted")
+            elif new != old:
+                problems.append(f"{path}: only the status line of an accepted ADR may change")
+            elif after != before and not after.startswith(("superseded", "deprecated")):
+                problems.append(f"{path}: an ADR that was {before} can't become {after}")
+            continue
+        if after is None:
+            continue
+        if len(git("ls-tree", "--name-only", "HEAD", "--", "docs/adr/").split(f"docs/adr/{m.group(1)}-")) != 2:
+            problems.append(f"{path}: number {m.group(1)} is used more than once")
+        if after not in ("proposed", "rejected", "accepted"):
+            problems.append(f"{path}: the status of a new ADR must be one line that says proposed, rejected or accepted")
+        if after == "accepted":
+            passed = passed_reviews() if passed is None else passed
+            commits = {commit for name, commit in passed if name == f"adr-{m.group(1)}"}
+            if not commits:
+                problems.append(f"{path} is accepted, but GitHub shows no passing review named adr-{m.group(1)}")
+            elif not any(adr(commit, path)[1] == new for commit in commits):
+                problems.append(f"{path} is accepted, but its text is not the text that was reviewed")
+    return problems
 
 
 def entries(text):
@@ -91,7 +135,7 @@ def ledger(base):
                 if not adr_accepted(base, review[0][4:]):
                     problems.append(f"L-{n}: {review[0]} is not an accepted ADR on {base}")
             else:
-                passed = passed_reviews() if passed is None else passed
+                passed = {name for name, _ in passed_reviews()} if passed is None else passed
                 if review[0] not in passed or review[0].startswith("test-"):
                     problems.append(f"L-{n} says adopt, but GitHub shows no passing review named {review[0]}")
     text = "\n".join(added(base, path))
@@ -134,7 +178,7 @@ def copied(base, source):
 def pr(base, sources):
     """SOURCES_DIR holds one folder per idea. Without any, there is nothing to compare with."""
     changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split("\n")[:-1]
-    problems = ledger(base) if CFG["ledger"]["path"] in changed else []
+    problems = (ledger(base) if CFG["ledger"]["path"] in changed else []) + adrs(base)
     for path in changed:
         m = re.fullmatch(r"ideas/([^/]+)/idea\.json", path)
         if m and claim.needed(m.group(1)) and git("ls-tree", "--name-only", "HEAD", "--", path).strip():
@@ -154,7 +198,7 @@ def pr(base, sources):
 if __name__ == "__main__":
     try:
         kind, args = sys.argv[1], sys.argv[2:]
-        found = {"ledger": ledger, "copied": copied, "pr": pr}[kind](*args)
+        found = {"ledger": ledger, "copied": copied, "adrs": adrs, "pr": pr}[kind](*args)
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
     print("\n".join("FAIL: " + x for x in found) or "PASS")

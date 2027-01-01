@@ -85,6 +85,25 @@ show("IR-8", "someone swaps a blocking result for a passing one", False,
      subprocess.run([sys.executable, "-I", SCRIPTS / "check_results.py", T / "runs/demo-block/round-1"], capture_output=True, text=True), "not what the reviewer returned")
 review("block", idea="demo-rounds"), review("block", idea="demo-rounds")
 show("IR-9", "a third round is started", False, review(idea="demo-rounds"), "which is the limit")
+RG = T / "rounds-bin"
+RG.mkdir()
+(RG / "gh").write_text(f"""#!{sys.executable}
+import json, os, sys
+runs = json.loads(os.environ["RUNS"])
+if "/jobs" in sys.argv[2]:
+    i = int(sys.argv[2].split("/runs/")[1].split("/")[0])
+    print(json.dumps({{"jobs": [{{"name": "Three reviews", "conclusion": c}} for c in runs[i]]}}))
+else:
+    print(json.dumps({{"workflow_runs": [{{"id": i, "display_title": "Idea review: x"}} for i in range(len(runs))]}}))
+""")
+(RG / "gh").chmod(0o755)
+for what, want, runs in (("two runs stopped before any reviewer started", True, [["skipped"], ["skipped"]]),
+                         ("one review ran and one run stopped early", True, [["failure"], ["skipped"]]),
+                         ("two reviews ran", False, [["success"], ["failure"]]),
+                         ("two reviews ran, and a re-run was refused", False, [["failure", "skipped"], ["failure", "skipped"]]),
+                         ("GitHub doesn't show whether reviewers started", False, [[], []])):
+    show("IR-9", f"earlier, {what}", want, subprocess.run([sys.executable, "-I", SCRIPTS / "rounds.py"], capture_output=True, text=True, env=dict(
+        os.environ, IDEA="x", GITHUB_REPOSITORY="o/r", GITHUB_RUN_ID="99", RUNS=json.dumps(runs), PATH=f"{RG}:{os.environ['PATH']}")), "which is the limit")
 n = len((T / "runs/log.jsonl").read_text().splitlines())
 print(f"\n[IR-14] the runner logs every finished review itself\n    {n} log lines for {len(list((T / 'runs').glob('*/round-*')))} rounds")
 bad += n != len(list((T / "runs").glob("*/round-*")))
@@ -106,9 +125,9 @@ GH.mkdir()
 (GH / "gh").chmod(0o755)
 
 
-def run_record(name, attempt=1, branch="main"):
+def run_record(name, attempt=1, branch="main", sha="0" * 40):
     return {"display_title": f"Idea review: {name}", "conclusion": "success", "run_attempt": attempt,
-            "head_branch": branch, "event": "workflow_dispatch"}
+            "head_branch": branch, "event": "workflow_dispatch", "head_sha": sha}
 
 
 (T / "runs.json").write_text(json.dumps({"workflow_runs": [
@@ -159,6 +178,60 @@ for what, want, value, why in (
         ("has a full claim", True, {"claim": GOOD}, "")):
     change("claim", f"a new idea {what}", want, "pr", lambda: idea_file(value), T / "no-sources", why=why)
 change("claim", "a test idea has no claim", True, "pr", lambda: idea_file({}, "test-new"), T / "no-sources")
+
+# ADRs: accepted only after a review of the exact text, then locked.
+PROPOSED = "# ADR-9001: Demo\n\n- **Status:** proposed\n- **Date:** 2027-01-01\n\n## Decision\n\nDo the thing.\n"
+ADRS = G / "docs/adr"
+git("checkout", "-q", "main")
+for n in range(9001, 9006):
+    (ADRS / f"{n}-demo.md").write_text(PROPOSED.replace("9001", str(n)))
+(G / "ideas/adr-9001").mkdir()
+(G / "ideas/adr-9001/idea.json").write_text(json.dumps({"claim": GOOD}))
+git("add", "-A"), git("commit", "-qm", "proposed ADRs")
+SHA = subprocess.run(["git", "rev-parse", "HEAD"], cwd=G, capture_output=True, text=True, check=True).stdout.strip()
+(T / "runs.json").write_text(json.dumps({"workflow_runs": [
+    run_record("adr-9001", sha=SHA), run_record("adr-9003", attempt=2, sha=SHA), run_record("adr-9004", branch="other", sha=SHA),
+    run_record("agent-account", sha=SHA)]}))
+
+
+def adr(number, *swaps, name="demo"):
+    path = ADRS / f"{number}-{name}.md"
+    text = path.read_text() if path.exists() else PROPOSED.replace("9001", str(number))
+    for old, new in swaps:
+        assert old in text, old
+        text = text.replace(old, new, 1)
+    path.write_text(text)
+
+
+YES, LOCKED = ("proposed", "accepted"), next(ADRS.glob("0001-*.md"))
+for what, want, edit, why in (
+        ("is accepted after its review", True, lambda: adr(9001, YES), ""),
+        ("is proposed", True, lambda: adr(9100), ""),
+        ("is edited while it is proposed", True, lambda: adr(9002, ("Do the", "Do another")), ""),
+        ("is accepted with no review", False, lambda: adr(9002, YES), "no passing review named adr-9002"),
+        ("is new and already accepted", False, lambda: adr(9100, YES), "no passing review named adr-9100"),
+        ("is accepted after only a re-run passed", False, lambda: adr(9003, YES), "no passing review"),
+        ("is accepted after a pass on another branch", False, lambda: adr(9004, YES), "no passing review"),
+        ("names another idea's review", False, lambda: adr(9005, YES, ("Do the", "Review: agent-account. Do the")), "no passing review"),
+        ("is accepted with text changed after the review", False, lambda: adr(9001, YES, ("Do the", "Skip the")), "not the text that was reviewed"),
+        ("has two status lines", False, lambda: adr(9001, ("- **Date", "- **Status:** accepted\n- **Date")), "the status of a new ADR"),
+        ("hides its status in other words", False, lambda: adr(9002, ("proposed", "accepted (owner said so)")), "the status of a new ADR"),
+        ("reuses a number", False, lambda: adr(9001, name="other"), "used more than once"),
+        ("has a name outside the format", False, lambda: (ADRS / "decision.md").write_text(PROPOSED), "is not named"),
+        ("was accepted and is edited", False, lambda: LOCKED.write_text(LOCKED.read_text() + "One more thing.\n"), "only the status line"),
+        ("was accepted and is deleted", False, LOCKED.unlink, "can't be deleted"),
+        ("was accepted and goes back to proposed", False, lambda: LOCKED.write_text(LOCKED.read_text().replace("accepted", "proposed", 1)), "can't become proposed"),
+        ("was accepted and is superseded", True, lambda: LOCKED.write_text(LOCKED.read_text().replace("accepted", "superseded by ADR-9001", 1)), "")):
+    change("ADR-0007", f"an ADR {what}", want, "pr", edit, T / "no-sources", why=why)
+git("checkout", "-q", "main")
+fetch = lambda name: subprocess.run([sys.executable, "-I", G / SCRIPTS.relative_to(REPO) / "fetch_source.py", name, T / f"got-{name}", T / "adr-claim.md"],
+                                    cwd=G, capture_output=True, text=True)
+show("ADR-0007", "the workflow fetches an ADR as its own source", True, fetch("adr-9001"))
+bad += [p.name for p in (T / "got-adr-9001").iterdir()] != ["9001-demo.md"]
+(G / "ideas/adr-9002").mkdir()
+(G / "ideas/adr-9002/idea.json").write_text(json.dumps({"local": "docs/adr", "claim": GOOD}))
+show("ADR-0007", "an ADR's review points at another source", False, fetch("adr-9002"), "takes only a claim")
+shutil.rmtree(G / "ideas/adr-9002")
 for what, want, value, why in (("without a claim", False, {}, "needs a claim"), ("with a claim", True, {"claim": GOOD}, "")):
     idea_file(value, "fetch-idea")
     shutil.rmtree(T / "fetched", ignore_errors=True)

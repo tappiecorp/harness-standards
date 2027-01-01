@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "A rule that every ADR from this one on passes the three reviews before it is accepted, and that an accepted ADR can't be changed except for its status line.",
+    "prevents": "A weak decision of our own becoming a rule without the scrutiny an outside idea gets, or an accepted decision being changed later without a new one.",
+    "lands_in": "The required Idea rules check, standards/adr-rules.md and the idea-review skill."
+  }
+}

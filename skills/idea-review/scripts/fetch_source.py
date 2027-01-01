@@ -4,6 +4,7 @@
 Usage: python3 -I fetch_source.py NAME OUT_DIR [CLAIM_FILE]   (prints the idea's own ledger ID, if it has one)
 idea.json holds either "repo" (a public GitHub URL) and "commit" (40 characters),
 or "local" (a folder in this repo). Notes in ideas/NAME/notes.md are added when present.
+For a name like adr-0007, the source is that ADR, and idea.json holds only the claim.
 With CLAIM_FILE, which a review needs, it also writes the idea's claim there, and stops if there is none.
 """
 import json, os, pathlib, re, shutil, subprocess, sys
@@ -31,6 +32,13 @@ def fetch(name, out, claim_file=None):
             sys.exit("; ".join(wrong))
         pathlib.Path(claim_file).write_text(claim.as_text(idea), encoding="utf-8")
     out.mkdir(parents=True)
+    if re.fullmatch(r"adr-\d{4}", name):
+        found = sorted(pathlib.Path("docs/adr").glob(f"{name[4:]}-*.md"))
+        if len(found) != 1 or found[0].is_symlink():
+            sys.exit(f"expected exactly one ADR numbered {name[4:]}")
+        if set(idea) != {"claim"} or (folder / "notes.md").exists():
+            sys.exit("the review of an ADR takes only a claim; its source is the ADR")
+        shutil.copy(found[0], out / found[0].name)
     if "repo" in idea:
         if not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", idea["repo"]):
             sys.exit("repo must be a public https://github.com address")
