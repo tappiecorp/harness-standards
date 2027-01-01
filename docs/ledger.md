@@ -39,11 +39,12 @@ Format: [`templates/ledger-entry.md`](../templates/ledger-entry.md). Capture pro
 - **Lands in:** hook set; visual checks.
 
 ### L-0005. Karpathy-inspired instruction file
-- **Source:** github.com/multica-ai/andrej-karpathy-skills (community project, not by Karpathy). One short instruction file with four behavioral principles.
-- **Verdict:** adopt idea (wording only)
+- **Source:** github.com/multica-ai/andrej-karpathy-skills (community project, not by Karpathy), commit 2c60614. One short instruction file with four behavioral principles. All nine files read.
+- **Verdict:** reject
 - **Idea:** baseline wording for the always-loaded instruction file: state assumptions, prefer simplicity, make surgical changes, work toward checkable goals.
-- **Fixes:** nothing mechanical; it is the "told to" state ([P1](principles.md)). Useful as default text within [P36](principles.md).
-- **Lands in:** a default instruction-file template.
+- **Fixes:** nothing mechanical; it is the "told to" state ([P1](principles.md)) and matches a [rejected pattern](rejected.md), discipline enforced only by instruction files.
+- **Caveats:** the source reports no measurements. Its checkable parts, staying in scope and tests that fail before the fix, are already criteria 3 and 6 of the [definition of done](../standards/definition-of-done.md). The review on 2027-01-01 (`karpathy-instruction-file`) stopped at viability and judged the whole file, not the wording alone. Reopen with a named check for one of the rules, or a before-and-after measurement on logged jobs.
+- **Lands in:** nowhere.
 
 ### L-0006. Hybrid episodic retrieval and batched consolidation
 - **Source:** video walkthrough of a customer-service agent memory design (2026-12-29); diagram only.
