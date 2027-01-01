@@ -44,3 +44,27 @@ Format: [`templates/ledger-entry.md`](../templates/ledger-entry.md). Capture pro
 - **Idea:** baseline wording for the always-loaded instruction file: state assumptions, prefer simplicity, make surgical changes, work toward checkable goals.
 - **Fixes:** nothing mechanical; it is the "told to" state ([P1](principles.md)). Useful as default text within [P36](principles.md).
 - **Lands in:** a default instruction-file template.
+
+### L-0006. Hybrid episodic retrieval and batched consolidation
+- **Source:** video walkthrough of a customer-service agent memory design (2026-12-29); diagram only.
+- **Verdict:** adopt idea (with review gate)
+- **Idea:** query history by meaning (vector search) and by recency (SQL) together; consolidate after N new events with a cheaper model that distills events into candidate facts.
+- **Fixes:** better retrieval over job logs and post-mortems; lower cost than per-event memory updates. Supports P24, P25.
+- **Caveats:** distilled facts are proposals, never written directly to an agent-readable store (P33, P35). Procedures stay as versioned files.
+- **Lands in:** metrics/telemetry store design; post-mortem and rule-harvest jobs.
+
+### L-0007. Retrieval (RAG) standard
+- **Source:** video walkthrough of an agent memory design (2026-12-29), plus our own gaps review.
+- **Verdict:** adopt idea; write as a standard
+- **Idea:** the index enforces source-document permissions at query time; every claim cites a retrieved chunk, and plain code verifies the cited text exists; retrieved text is treated as data; a labeled test set measures retrieval and answer faithfulness; chunks carry document version and index date, and superseded versions are removed; hybrid search (meaning + recency/exact match).
+- **Fixes:** data leakage through the index, uncited or invented answers, injection via documents, silent staleness. Extends P5, P16, P22, P33.
+- **Caveats:** for controlled data, decide by ADR what may be indexed at all before building anything.
+- **Lands in:** a new standards/retrieval.md; definition of done rows for retrieval features.
+
+### L-0008. Runtime (interactive) agent standard
+- **Source:** video walkthrough of a customer-service agent harness (2026-12-29); diagram only.
+- **Verdict:** adopt idea; write as a standard
+- **Idea:** agents that act live through tools (no PR gate) need tool tiers in config (read / draft / write-with-approval / never), policy checks on every tool call before it executes, per-run step, tool-call and spend caps, off-box logging of every call with arguments, and user and retrieved text treated as data.
+- **Fixes:** current standards cover only artifact-producing agents behind PR gates; an end-of-loop output filter cannot undo a tool's write. Extends P16, P17, P21, P26.
+- **Caveats:** payment, credential and controlled-data tools default to "never" until an ADR says otherwise.
+- **Lands in:** a new standards/runtime-agents.md; architecture.md (a runtime agent role).
