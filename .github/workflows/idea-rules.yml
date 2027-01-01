@@ -20,12 +20,15 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
+      # Only outside sources are compared for copied text. ADRs and notes are our own words.
       - name: Fetch every pinned source, as listed on main
         run: |
           mkdir "$RUNNER_TEMP/sources"
           for f in ideas/*/idea.json; do
             name="$(basename "$(dirname "$f")")"
             case "$name" in test-*) continue ;; esac
+            outside="$(jq 'has("repo")' "$f")"
+            if [ "$outside" = false ]; then continue; fi
             python3 -I skills/idea-review/scripts/fetch_source.py "$name" "$RUNNER_TEMP/sources/$name"
           done
       - name: Check the pull request

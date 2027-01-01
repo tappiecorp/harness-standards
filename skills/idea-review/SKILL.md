@@ -21,6 +21,10 @@ GitHub Actions runs, limits and checks the reviewers. You prepare the request an
 6. **Record.** After the owner decides, open a pull request with one ledger entry. If the verdict is `adopt idea`, add `- **Review:** NAME`.
 7. **Land.** The change itself is a separate pull request with its own security review.
 
+## ADRs
+
+Every ADR from ADR-0007 on needs this review too ([rules](../../standards/adr-rules.md)). The folder is `ideas/adr-NNNN` and holds only the claim. The source is the ADR, which must be on `main` as `proposed`. Steps 6 and 7 don't apply: after a pass, open a pull request that changes only the status line to `accepted`.
+
 ## Ready for review
 
 An idea is ready only when every line passes. Code checks each one, and no reviewer starts until they all do.
