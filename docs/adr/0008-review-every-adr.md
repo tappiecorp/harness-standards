@@ -1,6 +1,6 @@
 # ADR-0008: Every new ADR passes the three reviews before it is accepted
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2027-01-01
 - **Replaces:** [ADR-0007](0007-review-every-adr.md), which was rejected
 
