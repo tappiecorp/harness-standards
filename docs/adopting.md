@@ -9,6 +9,28 @@
 
 From the moment of import, your fork is your organization's. Changes you make there stay there unless your organization decides otherwise in writing.
 
+## Give agents their own account
+
+Do this before agents open pull requests in your repo. Otherwise their work shows as yours, and the source host can't tell your approval from theirs ([ADR-0006](adr/0006-separate-account-for-agents.md)). These steps are for GitHub and for sessions you supervise. Headless jobs still go through the dispatcher, with no write credentials in the sandbox ([architecture](architecture.md)).
+
+1. **Create one account** for all agents, with its own email address, a unique password and two-factor sign-in. Create no access tokens or SSH keys. GitHub's terms allow a person one free machine account.
+2. **Give it write access** to this repo only. Add it as a collaborator, not as an organization member, and never as an admin.
+3. **Connect your agent tool** to GitHub as that account. Have an agent read back its login and permissions. Stop if it has admin rights.
+4. **Add `.github/CODEOWNERS`** with one rule that names you for every file: `* @your-login`. Have the agents' account open that pull request, and check that GitHub shows the account as its author.
+5. **Merge it, then change the ruleset** on your default branch. Require one approval, review from code owners, and approval of the most recent push. Dismiss stale approvals. Keep your required checks.
+6. **Check the bypass list yourself.** It must be empty. An account without admin rights can't see it.
+7. **Test it.** Have an agent open a small pull request and wait for every check to pass. GitHub must still block the merge. Approve it, and the block must clear.
+
+If a step fails, pause agent work until it is fixed. Don't go back to an admin connection.
+
+Afterwards:
+
+- Don't push to an agent's pull request. You couldn't then approve it.
+- You can't merge pull requests opened from your own account. Have an agent open them.
+- Give the account another repo only when that repo has the same rule.
+
+**Where the protection stops:** An agent that can use your own sign-in, for example on your computer, still acts as you. Approval doesn't show that you read the change. The account can push branches, and a workflow on a branch can read repository secrets, so keep secrets in a protected environment. Nothing here detects a later change to the ruleset.
+
 ## Start small, earn the rest
 
 A heavy process with nothing shipped through it is theater. Start with a day-one kit and add the rest when volume or a measured failure justifies it ([P30](principles.md)).
