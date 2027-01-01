@@ -1,6 +1,6 @@
 # ADR-0005: Require an idea's claim in the definition of done
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2027-01-01
 
 ## Context
