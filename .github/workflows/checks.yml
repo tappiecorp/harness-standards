@@ -91,3 +91,18 @@ jobs:
             puts "FAIL #{name} #{error.message}"
           end
           exit(failed ? 1 : 0)
+
+  idea-review-tests:
+    name: Idea review tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # This runs the pull request's own code, so it gets no secrets and a read-only token.
+      - name: Break every rule on purpose
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r skills/idea-review/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" skills/idea-review/tests/demo.py --repo .
