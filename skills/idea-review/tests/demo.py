@@ -284,7 +284,17 @@ print("\n".join("    " + x[:190] for x in p.stdout.splitlines() if "forged" in x
 publish("results name something on the private list", False, "see SecretName.", "secretname", "private list")
 publish("a private term follows a line break in a log", False, json.dumps("x\nSecretName"), "secretname", "private list")
 publish("results contain a private network prefix", False, "host 10.9.1.2", "10.9.", "private list")
-publish("results contain a sign-in token", False, "sk-ant-example", "secretname", "sign-in token")
+TOKEN = "sk-ant-" + "oat01-" + "x" * 40  # joined here, so this file itself never looks like a leak
+publish("results contain a sign-in token", False, TOKEN, "secretname", "sign-in token")
+publish("results contain another value set as the sign-in token", False, json.dumps('CLAUDE_CODE_OAUTH_TOKEN="' + "x" * 40 + '"'), "secretname", "sign-in token")
+publish("a reviewer only writes about tokens", True, "it looks for sk-ant- and CLAUDE_CODE_OAUTH_TOKEN= in the files", "secretname")
+whole = T / "whole"
+shutil.copytree(T / "runs/adr-9001", whole / "adr-9001")
+(whole / "output.txt").write_text("OUTCOME\n")
+for what, want, why in (("an ADR's results hold the review's own code", True, ""), ("those results also hold a sign-in token", False, "sign-in token")):
+    show("IR-12", what, want, subprocess.run([sys.executable, "-I", SCRIPTS / "publish.py", whole, T / "evidence.tar.gz"],
+                                             capture_output=True, text=True, env=dict(os.environ, PRIVATE_TERMS="not" + "inthisrepo")), why)
+    (whole / "adr-9001/round-1/logs/extra.jsonl").write_text(TOKEN)
 publish("a short private term appears only inside a hash", True, "3f7c12abc9", "7c1,abc")
 shutil.rmtree(T)
 print(f"\nWrong outcomes: {bad}")
