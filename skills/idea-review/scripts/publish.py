@@ -12,7 +12,8 @@ if not private:
 files = [p for p in sorted(runs.rglob("*")) if p.is_file()]
 if any(private_terms.found(private, p.read_text(encoding="utf-8", errors="replace")) for p in files):
     sys.exit("WITHHELD: the results contain a term on the private list, so nothing is published.")
-if any(re.search(rb"sk-ant-|CLAUDE_CODE_OAUTH_TOKEN=", p.read_bytes()) for p in files):
+# A prefix alone is not a token: an ADR's results hold this file, and reviewers write about it.
+if any(re.search(rb"sk-ant-[\w-]{20}|CLAUDE_CODE_OAUTH_TOKEN=[\\\"']*[\w-]{20}", p.read_bytes()) for p in files):
     sys.exit("WITHHELD: the results may contain a sign-in token, so nothing is published. Replace the token.")
 with tarfile.open(out, "w:gz") as tar:
     tar.add(runs, arcname="runs")
