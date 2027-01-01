@@ -69,3 +69,12 @@ Format: [`templates/ledger-entry.md`](../templates/ledger-entry.md). Capture pro
 - **Fixes:** current standards cover only artifact-producing agents behind PR gates; an end-of-loop output filter cannot undo a tool's write. Extends P16, P17, P21, P26.
 - **Caveats:** payment, credential and controlled-data tools default to "never" until an ADR says otherwise.
 - **Lands in:** a new standards/runtime-agents.md; architecture.md (a runtime agent role).
+
+### L-0009. Separate account for agents, with owner approval
+- **Source:** our own setup plan, `ideas/agent-account/notes.md` (2027-01-01). No outside source.
+- **Verdict:** adopt idea
+- **Idea:** agents act through one shared account with write access and no admin rights. `main` takes a change only after the owner, as sole code owner, approves its latest version, and nobody can bypass that.
+- **Fixes:** an agent using that account can't merge its own work. Expected, not seen. Enforces criterion 12 of the [definition of done](../standards/definition-of-done.md); supports P1.
+- **Caveats:** not set up or tested yet. Setup must also show that the host accepts the `CODEOWNERS` file, that the bypass list is empty (checked by the owner), and that with all checks green only the missing approval blocks a merge. If setup fails, agent work pauses instead of going back to the admin connection. The account gets access to another repo only once that repo has the same rule. The owner doesn't push to agent pull requests. An agent using the owner's sign-in still acts as the owner (ADR-0006). Nothing yet detects later ruleset changes, and a workflow on a branch can read the private-terms secret.
+- **Lands in:** a new `CODEOWNERS` file; the `main` ruleset; [`docs/adopting.md`](adopting.md). Decision: [ADR-0006](adr/0006-separate-account-for-agents.md).
+- **Review:** agent-account
