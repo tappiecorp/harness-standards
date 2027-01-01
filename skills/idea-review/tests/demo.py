@@ -204,6 +204,7 @@ def adr(number, *swaps, name="demo"):
 
 
 YES, LOCKED = ("proposed", "accepted"), next(ADRS.glob("0001-*.md"))
+retire = lambda by: LOCKED.write_text(LOCKED.read_text().replace("accepted", f"superseded by ADR-{by}", 1))
 for what, want, edit, why in (
         ("is accepted after its review", True, lambda: adr(9001, YES), ""),
         ("is proposed", True, lambda: adr(9100), ""),
@@ -221,9 +222,23 @@ for what, want, edit, why in (
         ("was accepted and is edited", False, lambda: LOCKED.write_text(LOCKED.read_text() + "One more thing.\n"), "only the status line"),
         ("was accepted and is deleted", False, LOCKED.unlink, "can't be deleted"),
         ("was accepted and goes back to proposed", False, lambda: LOCKED.write_text(LOCKED.read_text().replace("accepted", "proposed", 1)), "can't become proposed"),
-        ("was accepted and is superseded", True, lambda: LOCKED.write_text(LOCKED.read_text().replace("accepted", "superseded by ADR-9001", 1)), "")):
+        ("was accepted and is replaced by one that is only proposed", False, lambda: retire(9002), "is not accepted"),
+        ("was accepted and is replaced by one accepted after its review", True, lambda: (adr(9001, YES), retire(9001)), "")):
     change("ADR-0007", f"an ADR {what}", want, "pr", edit, T / "no-sources", why=why)
+kept = (GH / "gh").read_text()
+for what, script in (("GitHub returns an error", "raise SystemExit(1)"), ("GitHub's run list is empty", """print('{"workflow_runs": []}')""")):
+    (GH / "gh").write_text(f"#!{sys.executable}\n{script}\n")
+    change("ADR-0007", f"an ADR is accepted while {what}", False, "pr", lambda: adr(9001, YES), T / "no-sources",
+           why="check error" if "error" in what else "no passing review")
+(GH / "gh").write_text(kept)
 git("checkout", "-q", "main")
+show("ADR-0007", "an ADR is reviewed", True, review(idea="adr-9001"))
+for idea, sees in (("adr-9001", True), ("demo-clean", False)):
+    given = T / "runs" / idea / "round-1/packets/security/repo"
+    ok = (given / "skills/idea-review/scripts/check_change.py").exists() == sees and not (given / "ideas").exists() \
+        and not (given / "skills/idea-review/tests/known-answers").exists()
+    bad += not ok
+    print(f"\n[ADR-0007] reviewers of {idea} {'can' if sees else 'can not'} read the review's code, and never see known answers{'' if ok else '   <-- WRONG'}")
 fetch = lambda name: subprocess.run([sys.executable, "-I", G / SCRIPTS.relative_to(REPO) / "fetch_source.py", name, T / f"got-{name}", T / "adr-claim.md"],
                                     cwd=G, capture_output=True, text=True)
 show("ADR-0007", "the workflow fetches an ADR as its own source", True, fetch("adr-9001"))

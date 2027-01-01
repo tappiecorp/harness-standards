@@ -23,7 +23,7 @@ GitHub Actions runs, limits and checks the reviewers. You prepare the request an
 
 ## ADRs
 
-Every ADR from ADR-0007 on needs this review too ([rules](../../standards/adr-rules.md)). The folder is `ideas/adr-NNNN` and holds only the claim. The source is the ADR, which must be on `main` as `proposed`. Steps 6 and 7 don't apply: after a pass, open a pull request that changes only the status line to `accepted`.
+Every ADR from ADR-0007 on needs this review too ([rules](../../standards/adr-rules.md)). The folder is `ideas/adr-NNNN` and holds only the claim. The source is the ADR, which must be on `main` as `proposed`, plus the live rules of `main`. These reviewers can also read the review's own code. A proposed ADR is not in force, so don't act on it. If its last round is blocked, mark it `rejected`. Steps 6 and 7 don't apply: after a pass, open a pull request that changes only the status line to `accepted`.
 
 ## Ready for review
 
