@@ -1,0 +1,93 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  markdown-links:
+    name: Markdown link check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that every relative Markdown link resolves
+        shell: python
+        run: |
+          import pathlib, re, subprocess, sys, urllib.parse
+
+          root = pathlib.Path.cwd().resolve()
+          files = subprocess.check_output(
+              ["git", "ls-files", "-z", "*.md"], text=True).split("\0")[:-1]
+          checked, broken = 0, []
+          for name in files:
+              source = root / name
+              text = source.read_text(encoding="utf-8")
+              text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
+              text = re.sub(r"`[^`\n]*`", "", text)
+              links = re.findall(r"\]\(\s*<?([^)\s>]+)", text)
+              links += re.findall(r"^\s*\[[^\]]+\]:\s*(\S+)", text, flags=re.M)
+              for link in links:
+                  path = urllib.parse.unquote(link.split("#")[0])
+                  if not path or re.match(r"[a-z][a-z0-9+.-]*:", path, re.I):
+                      continue  # same-page anchor or external URL
+                  checked += 1
+                  target = (source.parent / path).resolve()
+                  if not (target.exists() and target.is_relative_to(root)):
+                      broken.append(f"{name}: {link}")
+          print(f"{len(files)} files, {checked} relative links, {len(broken)} broken")
+          print("\n".join(broken))
+          sys.exit(1 if broken or not checked else 0)
+
+  json:
+    name: JSON parse
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parse every JSON file
+        shell: python
+        run: |
+          import json, subprocess, sys
+
+          files = subprocess.check_output(
+              ["git", "ls-files", "-z", "*.json"], text=True).split("\0")[:-1]
+          failed = not files
+          for name in files:
+              try:
+                  with open(name, encoding="utf-8") as f:
+                      json.load(f)
+                  print("ok", name)
+              except ValueError as error:
+                  failed = True
+                  print("FAIL", name, error)
+          sys.exit(1 if failed else 0)
+
+  yaml:
+    name: YAML parse
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parse every YAML file
+        shell: ruby {0}
+        run: |
+          require "yaml"
+
+          files = `git ls-files -z -- "*.yaml" "*.yml"`.split("\0")
+          failed = files.empty?
+          files.each do |name|
+            YAML.parse_file(name)
+            puts "ok #{name}"
+          rescue Psych::SyntaxError => error
+            failed = true
+            puts "FAIL #{name} #{error.message}"
+          end
+          exit(failed ? 1 : 0)
