@@ -185,8 +185,14 @@ ADRS = G / "docs/adr"
 git("checkout", "-q", "main")
 for n in range(9001, 9006):
     (ADRS / f"{n}-demo.md").write_text(PROPOSED.replace("9001", str(n)))
-for n, text in ((9006, "Allow three rounds in skills/idea-review/config.json."), (9007, "Something else.")):
+def listing(**change):
+    return "Allow it.\n\n```json review-settings\n" + json.dumps(change, indent=2) + "\n```"
+
+
+ROUNDS = listing(**{"runner.max_rounds": 3})
+for n, text in ((9006, ROUNDS), (9007, "Changes to skills/idea-review/config.json need an ADR."), (9008, ROUNDS + "\n\n" + ROUNDS)):
     (ADRS / f"{n}-demo.md").write_text(PROPOSED.replace("9001", str(n)).replace("proposed", "accepted").replace("Do the thing.", text))
+(ADRS / "9009-demo.md").write_text(PROPOSED.replace("9001", "9009").replace("Do the thing.", ROUNDS))
 (G / "ideas/adr-9001").mkdir()
 (G / "ideas/adr-9001/idea.json").write_text(json.dumps({"claim": GOOD}))
 git("add", "-A"), git("commit", "-qm", "proposed ADRs")
@@ -229,22 +235,44 @@ for what, want, edit, why in (
     change("ADR-0007", f"an ADR {what}", want, "pr", edit, T / "no-sources", why=why)
 
 
-def config(by=None, **values):
-    path = G / "skills/idea-review/config.json"
-    cfg = json.loads(path.read_text())
+CONFIG = G / "skills/idea-review/config.json"
+
+
+def config(by=None, edit=lambda cfg: None, **values):
+    cfg = json.loads(CONFIG.read_text())
     cfg["runner"].update(values)
-    path.write_text(json.dumps({**cfg, "limits_adr": by or cfg["limits_adr"]}, indent=2))
+    edit(cfg)
+    CONFIG.write_text(json.dumps({**cfg, "limits_adr": by or cfg["limits_adr"]}, indent=2))
 
 
+def used_already():
+    """ADR-9006 has been used on main, and a later pull request cites it again."""
+    config("ADR-9006", max_rounds=2)
+    git("add", "-A"), git("commit", "-qm", "used"), git("branch", "-f", "main")
+    config("ADR-9006", max_rounds=3)
+
+
+START = subprocess.run(["git", "rev-parse", "main"], cwd=G, capture_output=True, text=True, check=True).stdout.strip()
+optional = lambda cfg: cfg["questions"]["security"]["required"].pop()
 for what, want, edit, why in (
-        ("a limit is raised without an ADR", False, lambda: config(max_rounds=3), "must name the new ADR"),
-        ("one run is excepted from a limit without an ADR", False, lambda: config(owner_exceptions={"1": "x"}), "must name the new ADR"),
-        ("a limit is raised by an ADR that is only proposed", False, lambda: config("ADR-9002", max_rounds=3), "is not an accepted ADR"),
-        ("a limit is raised by an ADR about something else", False, lambda: config("ADR-9007", max_rounds=3), "doesn't name this file"),
-        ("a limit is raised by an accepted ADR", True, lambda: config("ADR-9006", max_rounds=3), ""),
-        ("the limits file is deleted", False, (G / "skills/idea-review/config.json").unlink, "check error"),
-        ("the limits file is only laid out differently", True, config, "")):
+        ("a limit is raised without an ADR", False, lambda: config(max_rounds=3), "must name an ADR newer"),
+        ("one run is excepted from a limit without an ADR", False, lambda: config(owner_exceptions={"1": "x"}), "must name an ADR newer"),
+        ("a required question is dropped without an ADR", False, lambda: config(edit=optional), "must name an ADR newer"),
+        ("required reading is dropped without an ADR", False, lambda: config(edit=lambda c: c["required_reading"].pop("security")), "must name an ADR newer"),
+        ("a file hidden from reviewers is shown without an ADR", False, lambda: config(edit=lambda c: c["never_shown_to_reviewers"].pop()), "must name an ADR newer"),
+        ("a limit is raised by an older ADR", False, lambda: config("ADR-0001", max_rounds=3), "must name an ADR newer"),
+        ("a limit is raised by an ADR that was used before", False, used_already, "must name an ADR newer"),
+        ("a limit is raised by an ADR that is only proposed", False, lambda: config("ADR-9009", max_rounds=3), "is not an accepted ADR"),
+        ("a limit is raised by an accepted ADR that only mentions the file", False, lambda: config("ADR-9007", max_rounds=3), "must list exactly this change"),
+        ("a limit is raised further than its ADR says", False, lambda: config("ADR-9006", max_rounds=4), "must list exactly this change"),
+        ("another setting changes along with the one in the ADR", False, lambda: config("ADR-9006", edit=optional, max_rounds=3), "must list exactly this change"),
+        ("the ADR lists the change twice", False, lambda: config("ADR-9008", max_rounds=3), "must list exactly this change"),
+        ("a setting with a dot in its name hides a raised limit", False, lambda: config(edit=lambda c: c.update({"runner.max_rounds": 2}), max_rounds=3), "may not contain a dot"),
+        ("a limit is raised exactly as its accepted ADR says", True, lambda: config("ADR-9006", max_rounds=3), ""),
+        ("the settings file is deleted", False, CONFIG.unlink, "check error"),
+        ("the settings file is only laid out differently", True, config, "")):
     change("ADR-0003", what, want, "pr", edit, T / "no-sources", why=why)
+    git("branch", "-f", "main", START)
 kept = (GH / "gh").read_text()
 for what, script in (("GitHub returns an error", "raise SystemExit(1)"), ("GitHub's run list is empty", """print('{"workflow_runs": []}')""")):
     (GH / "gh").write_text(f"#!{sys.executable}\n{script}\n")

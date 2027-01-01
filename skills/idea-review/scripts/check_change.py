@@ -4,7 +4,7 @@
 python3 -I check_change.py ledger BASE             one new entry or edits, nothing else, and no unreviewed adoption
 python3 -I check_change.py copied BASE SOURCE_DIR  no text or code copied from the source
 python3 -I check_change.py adrs BASE               no ADR accepted without a passed review of its exact text, and accepted ADRs locked
-python3 -I check_change.py limits BASE             no change to the reviewers' limits without a new accepted ADR
+python3 -I check_change.py settings BASE           no change to config.json without a newer accepted ADR that lists exactly that change
 python3 -I check_change.py pr BASE SOURCES_DIR     all of them, as they apply to a pull request, and a claim for each new idea
 ledger and adrs also need gh with GITHUB_REPOSITORY, and ledger needs PRIVATE_TERMS (comma-separated, from a CI secret) and blocks any of them.
 Run it inside the repo. Exit 0: passes. Exit 1: fails.
@@ -94,19 +94,33 @@ def adrs(base):
     return problems
 
 
-def limits(base):
-    """The runner settings (model, tools, time, cost, rounds) change only with a new ADR, accepted on BASE, that names the config file."""
+def flat(value, name=""):
+    """Each setting under its full name, such as runner.max_rounds. A list counts as one setting."""
+    if not isinstance(value, dict) or not value:
+        return {name: value}
+    if any("." in key for key in value):
+        raise ValueError("a setting's name may not contain a dot, because it could hide another setting")
+    return {k: v for key, item in value.items() for k, v in flat(item, f"{name}.{key}" if name else key).items()}
+
+
+def settings(base):
+    """A review setting changes only if limits_adr names a newer ADR, accepted on BASE, that lists exactly this change."""
     old = json.loads(git("show", f"{git('merge-base', base, 'HEAD').strip()}:{CONFIG}"))
     new = json.loads(git("show", f"HEAD:{CONFIG}"))
-    if (new["runner"], new["limits_adr"]) == (old["runner"], old.get("limits_adr", new["limits_adr"])):
+    was, now = old.pop("limits_adr"), new.pop("limits_adr")
+    before, after = flat(old), flat(new)
+    same = lambda a, b: json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)  # 1 is not true here
+    change = {k: after.get(k) for k in sorted({*before, *after}) if (k in before) != (k in after) or not same(before.get(k), after.get(k))}
+    if not change and now == was:
         return []
-    m = re.fullmatch(r"ADR-(\d{4})", new["limits_adr"])
-    if not m or new["limits_adr"] == old.get("limits_adr"):
-        return [f"{CONFIG}: the limits changed, so limits_adr must name the new ADR that allows it"]
-    if not adr_accepted(base, m.group(1)):
-        return [f"{CONFIG}: {new['limits_adr']} is not an accepted ADR on {base}"]
-    if CONFIG not in git("grep", "-h", "", base, "--", f"docs/adr/{m.group(1)}-*"):
-        return [f"{CONFIG}: {new['limits_adr']} doesn't name this file, so it doesn't allow the change"]
+    if not re.fullmatch(r"ADR-\d{4}", now) or now <= was:
+        return [f"{CONFIG}: a setting changed, so limits_adr must name an ADR newer than {was}. The change: {json.dumps(change)}"]
+    if not adr_accepted(base, now[4:]):
+        return [f"{CONFIG}: {now} is not an accepted ADR on {base}"]
+    text = git("grep", "-h", "", base, "--", f"docs/adr/{now[4:]}-*")
+    listed = re.findall(r"^```json review-settings\n(.*?)^```$", text, re.M | re.S)
+    if len(listed) != 1 or not same(json.loads(listed[0]), change):
+        return [f"{CONFIG}: {now} must list exactly this change in one review-settings block: {json.dumps(change)}"]
     return []
 
 
@@ -198,7 +212,7 @@ def copied(base, source):
 def pr(base, sources):
     """SOURCES_DIR holds one folder per idea. Without any, there is nothing to compare with."""
     changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split("\n")[:-1]
-    problems = (ledger(base) if CFG["ledger"]["path"] in changed else []) + adrs(base) + (limits(base) if CONFIG in changed else [])
+    problems = (ledger(base) if CFG["ledger"]["path"] in changed else []) + adrs(base) + (settings(base) if CONFIG in changed else [])
     for path in changed:
         m = re.fullmatch(r"ideas/([^/]+)/idea\.json", path)
         if m and claim.needed(m.group(1)) and git("ls-tree", "--name-only", "HEAD", "--", path).strip():
@@ -218,7 +232,7 @@ def pr(base, sources):
 if __name__ == "__main__":
     try:
         kind, args = sys.argv[1], sys.argv[2:]
-        found = {"ledger": ledger, "copied": copied, "adrs": adrs, "limits": limits, "pr": pr}[kind](*args)
+        found = {"ledger": ledger, "copied": copied, "adrs": adrs, "settings": settings, "pr": pr}[kind](*args)
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
     print("\n".join("FAIL: " + x for x in found) or "PASS")
