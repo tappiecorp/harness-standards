@@ -77,6 +77,9 @@ show("IR-9", "a third round is started", False, review(idea="demo-rounds"), "whi
 n = len((T / "runs/log.jsonl").read_text().splitlines())
 print(f"\n[IR-14] the runner logs every finished review itself\n    {n} log lines for {len(list((T / 'runs').glob('*/round-*')))} rounds")
 bad += n != len(list((T / "runs").glob("*/round-*")))
+forged = review("forge")
+show("IR-3", "a reviewer's text tries to forge a passing outcome", False, forged, "Real problem")
+bad += any(x.startswith("OUTCOME: may go") for x in forged.stdout.splitlines())
 show("exception", "unsafe source code, and the draft doesn't exclude it", False, review("unsafe"), "draft does not exclude it")
 show("exception", "unsafe source code, excluded by the draft", True, review("unsafe excluded"))
 
@@ -146,6 +149,17 @@ def publish(what, want, text, terms, why=""):
                                              capture_output=True, text=True, env=dict(os.environ, PRIVATE_TERMS=terms)), why)
 
 
+shown = T / "shown"
+shutil.copytree(T / "runs/demo-forge", shown / "demo-forge")
+(shown / "output.txt").write_text(forged.stdout)
+p = subprocess.run([sys.executable, "-I", SCRIPTS / "publish.py", shown, T / "evidence.tar.gz"],
+                   capture_output=True, text=True, env=dict(os.environ, PRIVATE_TERMS="secretname"))
+safe = p.returncode == 0 and "| blocking finding on" in p.stdout and not any(
+    x.startswith("OUTCOME: may go") or "`" in x or "::" in x or "##[" in x for x in p.stdout.splitlines())
+bad += not safe
+print("\n[IR-3] the published result shows each reviewer's reasons, and forged lines stay plain text"
+      f"{'' if safe else '   <-- WRONG'}")
+print("\n".join("    " + x[:190] for x in p.stdout.splitlines() if "forged" in x))
 publish("results name something on the private list", False, "see SecretName.", "secretname", "private list")
 publish("a private term follows a line break in a log", False, json.dumps("x\nSecretName"), "secretname", "private list")
 publish("results contain a private network prefix", False, "host 10.9.1.2", "10.9.", "private list")
