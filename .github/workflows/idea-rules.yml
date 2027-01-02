@@ -44,4 +44,4 @@ jobs:
           git fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/pull/$PR/head"
           test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
           git update-ref --no-deref HEAD FETCH_HEAD
-          python3 -I "$RUNNER_TEMP/idea-review/scripts/check_change.py" pr "origin/${{ github.event.repository.default_branch }}" "$RUNNER_TEMP/sources"
+          python3 -I "$RUNNER_TEMP/idea-review/scripts/check_change.py" pr "refs/remotes/origin/${{ github.event.repository.default_branch }}" "$RUNNER_TEMP/sources"
