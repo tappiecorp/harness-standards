@@ -7,7 +7,7 @@ python3 -I check_change.py adrs BASE               no ADR accepted without a pas
 python3 -I check_change.py settings BASE           no change to config.json without a newer accepted ADR that lists exactly that change
 python3 -I check_change.py pr BASE SOURCES_DIR     all of them, as they apply to a pull request, and a claim for each new idea
 ledger and adrs also need gh with GITHUB_REPOSITORY, and ledger needs PRIVATE_TERMS (comma-separated, from a CI secret) and blocks any of them.
-Run it inside the repo. Exit 0: passes. Exit 1: fails.
+BASE is a full name, such as refs/remotes/origin/main. Run it inside the repo. Exit 0: passes. Exit 1: fails.
 """
 import json, os, pathlib, re, subprocess, sys
 
@@ -249,6 +249,8 @@ def pr(base, sources):
 if __name__ == "__main__":
     try:
         kind, args = sys.argv[1], sys.argv[2:]
+        if not args[0].startswith("refs/"):
+            raise ValueError("BASE must be a full name that starts with refs/")
         found = {"ledger": ledger, "copied": copied, "adrs": adrs, "settings": settings, "pr": pr}[kind](*args)
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]

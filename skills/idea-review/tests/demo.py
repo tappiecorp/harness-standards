@@ -151,11 +151,12 @@ run_record.count = 0
 last = max(int(x[6:10]) for x in L.read_text().splitlines() if x.startswith("### L-"))
 
 
-def change(rule, what, want, kind, edit, *extra, terms="secretname", why=""):
+def change(rule, what, want, kind, edit, *extra, terms="secretname", why="", base="refs/remotes/origin/main"):
     git("checkout", "-qB", "try", "main")
     edit()
     git("add", "-A"), git("commit", "-qm", "try")
-    show(rule, what, want, subprocess.run([sys.executable, "-I", SCRIPTS / "check_change.py", kind, "main", *extra],
+    git("update-ref", "refs/remotes/origin/main", "main")
+    show(rule, what, want, subprocess.run([sys.executable, "-I", SCRIPTS / "check_change.py", kind, base, *extra],
                                           cwd=G, capture_output=True, text=True, env=dict(os.environ, PRIVATE_TERMS=terms, GITHUB_REPOSITORY="o/r", PATH=f"{GH}:{os.environ['PATH']}")), why)
 
 
@@ -265,6 +266,18 @@ for what, want, edit, why in (
         ("was accepted and is replaced by one that is only proposed", False, lambda: retire(9002), "is not accepted"),
         ("was accepted and is replaced by one accepted after its review", True, lambda: (adr(9001, YES), retire(9001)), "")):
     change("ADR-0007", f"an ADR {what}", want, "pr", edit, T / "no-sources", why=why)
+
+
+def edit_locked(similar=False):
+    LOCKED.write_text(LOCKED.read_text() + "One more thing.\n")
+    if similar:  # a tag with the base's short name, on the pull request's own commit
+        git("commit", "-qam", "edit"), git("tag", "origin/main")
+        (G / "extra.txt").write_text("x")
+
+
+change("base", "the base is given by its short name", False, "pr", edit_locked, T / "no-sources", base="origin/main", why="must be a full name")
+change("base", "another ref has a similar name", False, "pr", lambda: edit_locked(True), T / "no-sources", why="only the status line")
+git("tag", "-d", "origin/main")
 
 
 CONFIG = G / "skills/idea-review/config.json"
