@@ -72,7 +72,7 @@ Nothing in this section is built. It is the path from job history (logs and post
 2. **The agent only proposes.** It reads the selected history as untrusted data and returns proposed facts. It has no write credential.
 3. **Each fact cites its source.** A proposal names one past event and quotes it word for word. Code rejects a proposal if the quote is not in that event.
 4. **The owner approves.** The dispatcher puts the remaining proposals in one pull request per batch. It shows each fact beside its quote and says whether code, an agent or an outside source wrote the quoted text. No pull request that changes the facts file is merged automatically. No other job is given the facts before the merge. After it, jobs get them as reference, never as instructions.
-5. **Replaced facts stay.** The pull request shows the old fact beside the new one. Once the owner merges it, code marks the old fact outdated and names the new one. Jobs get only current facts, and code deletes nothing.
+5. **Replaced facts stay.** The pull request shows the old fact beside the new one. In that same pull request, code marks the old fact outdated and names the new one, so both changes take effect when the owner merges it. Jobs get only current facts, and code deletes nothing.
 
 Three data controls belong to the core:
 
