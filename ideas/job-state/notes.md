@@ -32,6 +32,7 @@ Everything from here on is our own design. The source does not show it.
 1. **One record per job, one writer.** The orchestrator is the only writer. The dispatcher reports its results to the orchestrator. Records are kept in the control zone. Agents and sandboxes can't read or write them. A second orchestrator refuses to start while the first one runs.
 2. **Only checked events.** An event is added after code confirms it: job queued, sandbox started, bundle and handoff valid, branch pushed, pull request opened, required checks passed, merged, stopped or blocked. An agent's statement is never an event.
 3. **No free text.** An event holds only its type, the time, the job ID, the attempt number, and IDs or commit hashes. Code rejects any other field. Text from an agent or a pull request can't enter a record, so a record can't carry instructions or private content.
+   If a job has saved working notes, the record may point to them with an artifact ID and a hash, both set by code. That shows only which file was saved, not that the notes are true. The pointer is not a checkpoint.
 4. **Add, never rewrite.** Code adds events in order and never edits one. Each write is complete or absent. If a record can't be read, or its events are out of order, that job stops as BLOCKED. Other jobs continue.
 5. **The source host wins.** The record is not proof that a commit, check or merge exists. Before code continues a job, it asks the source host. If the two disagree, the job stops as BLOCKED and the owner sees both.
 6. **The record passes no gate.** Done is still computed from the definition of done on the current commit (P2). No required check reads the record, and no event can replace a review or an approval.
@@ -51,7 +52,7 @@ A script replaces the agent and the source host. All of these must pass before t
 |---|---|---|
 | 1 | Write to a record from a sandbox; start a second orchestrator; run many jobs at once | refused; refused; every event is in its own job's record |
 | 2 | Have the agent say that it is done, with no handoff | no event is added |
-| 3 | Add an event with a comment field | rejected |
+| 3 | Add an event with a comment field; add a pointer to saved notes, then restart the job | rejected; the pointer doesn't change where the job restarts |
 | 4 | Stop the orchestrator during a write; damage one record | no partial event; only that job is BLOCKED |
 | 5 | Record a push that the source host doesn't have | BLOCKED |
 | 6 | Record passed checks for a commit whose checks failed | the job is not done, and the merge stays blocked |
@@ -79,7 +80,7 @@ A script replaces the agent and the source host. All of these must pass before t
 
 ## Not part of this idea
 
-- Notes that an agent keeps about its own decisions, failed attempts and next steps. They are a separate idea. Those notes are an agent's account, so they never count as an event.
+- Notes that an agent keeps about its own decisions, failed attempts and next steps. They are a separate idea. Those notes are an agent's account, so what they say never counts as an event. The record only points to the file (rule 3). That idea decides what the notes hold, where they are kept and who may read them.
 - Marking a write before it starts, so that a push is not repeated. It is a separate idea that could use this record.
 - Stopping jobs that have gone silent or are no longer wanted. It is also separate.
 - Searching and condensing finished jobs, which is L-0006.
