@@ -63,12 +63,12 @@ Format: [`templates/ledger-entry.md`](../templates/ledger-entry.md). Capture pro
 - **Lands in:** a new standards/retrieval.md; definition of done rows for retrieval features.
 
 ### L-0008. Runtime (interactive) agent standard
-- **Source:** video walkthrough of a customer-service agent harness (2026-12-29); diagram only.
-- **Verdict:** adopt idea; write as a standard
-- **Idea:** agents that act live through tools (no PR gate) need tool tiers in config (read / draft / write-with-approval / never), policy checks on every tool call before it executes, per-run step, tool-call and spend caps, off-box logging of every call with arguments, and user and retrieved text treated as data.
-- **Fixes:** current standards cover only artifact-producing agents behind PR gates; an end-of-loop output filter cannot undo a tool's write. Extends P16, P17, P21, P26.
-- **Caveats:** payment, credential and controlled-data tools default to "never" until an ADR says otherwise.
-- **Lands in:** a new standards/runtime-agents.md; architecture.md (a runtime agent role).
+- **Source:** video walkthrough of a customer-service agent harness (2026-12-29); two screenshots of its diagram seen, no code. Our notes: `ideas/runtime-agents/notes.md`.
+- **Verdict:** investigate (parked until a project needs a live agent)
+- **Idea:** agents that act live through tools, with no pull request gate, reach everything through one gateway in plain code. It checks each call before it runs against a permission level and a destination set in config, and it caps each run.
+- **Fixes:** a live agent changing a record or sending data out before the guardrail at the end of its loop can stop it. Expected, not seen; no live agents run here. Extends P16, P17, P21.
+- **Caveats:** the review `runtime-agents` used both of its rounds on 2027-01-01. Viability and challenge passed twice; security blocked twice. The open gaps are that the sandbox could reach the network without the gateway, and that nobody is named as holding the model provider's key. The challenge reviewer also found the rules too many to fix before a live agent exists. If we return to it: make the gateway the only way out, model calls included; keep keys in a vault and let the gateway add them; refuse tools that return private data in the first version; allow package installs from listed registries in a disposable sandbox; keep a short core and let facts in config, never the agent, switch on further rules; name no vendor. Adopting it now needs an accepted ADR.
+- **Lands in:** a new standards/runtime-agents.md.
 
 ### L-0009. Separate account for agents, with owner approval
 - **Source:** our own setup plan, `ideas/agent-account/notes.md` (2027-01-01). No outside source.
