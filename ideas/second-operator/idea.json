@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "A second-operator test for a release. Someone who did not build the harness sets up a tagged release in one empty repo and one existing repo, with only the public docs. Plain code checks that no harness file was edited except listed settings files, that a clean pull request passes every required check, and that planted violations are blocked. A fresh AI session may be the operator; a person repeats the test later.",
+    "prevents": "Publishing a harness that works only for the person who built it.",
+    "lands_in": "A short section in docs/adopting.md."
+  }
+}
