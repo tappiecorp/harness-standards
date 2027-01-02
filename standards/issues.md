@@ -1,7 +1,7 @@
 # Issue rules
 
-- **Version:** 2 (2027-01-02)
-- **Principles:** [P9, P16, P24, P26](../docs/principles.md). Templates: [`templates/issues/`](../templates/issues/).
+- **Version:** 3 (2027-01-02)
+- **Principles:** [P9, P16, P24, P26](../docs/principles.md). Templates: [`templates/issues/`](../templates/issues/) and the [task form](../.github/ISSUE_TEMPLATE/task.yml).
 
 ## Issue types
 
@@ -40,6 +40,33 @@ What it can't do:
 - It can't see work that drifts before a pull request exists.
 - A session that is signed in as the owner can open or rename a task (ADR-0006 keeps agents on their own account).
 - It runs when a pull request is opened, pushed to or edited. Closing or renaming the issue later doesn't run it again.
+
+### What a task says
+
+The owner opens a task with the [task form](../.github/ISSUE_TEMPLATE/task.yml):
+
+| Field | Link name | Holds |
+|---|---|---|
+| What is wanted | `wanted` | The outcome, not the solution |
+| Why | `why` | The problem, its impact and the evidence |
+| Done when | `done` | Results someone else can see, one per line, each marked `check` with the check's name, or `review` for the owner's judgment (words from the [spec format](spec-format.md)) |
+| Out of scope | `out-of-scope` | Nearby work this task leaves out; may stay empty |
+
+"Done when" says when the task can be closed. The [definition of done](definition-of-done.md) still applies to every job, and a task can't relax it.
+
+An agent may draft a task as a link that fills in the form. The owner reads it, corrects it and creates the issue. Values are URL-encoded, with `%0A` for a new line:
+
+```text
+https://github.com/OWNER/REPO/issues/new?template=task.yml&title=...&wanted=...&why=...&done=...&out-of-scope=...
+```
+
+What is enforced: on a public repository, GitHub's form can't be submitted while one of the first three fields is empty.
+
+What isn't:
+
+- The form can be skipped. A blank issue, or one created through the API, passes the `One task` check with no description.
+- Nothing judges whether the text is any good, or whether the "Done when" results were reached. The owner does that before closing the task.
+- An account with write access, including the agents' account, can edit the description later. The `One task` check doesn't look. GitHub shows the edit history on the issue.
 
 ## Agents and issues
 
