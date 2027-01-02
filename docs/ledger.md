@@ -46,13 +46,14 @@ Format: [`templates/ledger-entry.md`](../templates/ledger-entry.md). Capture pro
 - **Caveats:** the source reports no measurements. Its checkable parts, staying in scope and tests that fail before the fix, are already criteria 3 and 6 of the [definition of done](../standards/definition-of-done.md). The review on 2027-01-01 (`karpathy-instruction-file`) stopped at viability and judged the whole file, not the wording alone. Reopen with a named check for one of the rules, or a before-and-after measurement on logged jobs.
 - **Lands in:** nowhere.
 
-### L-0006. Hybrid episodic retrieval and batched consolidation
-- **Source:** video walkthrough of a customer-service agent memory design (2026-12-29); diagram only.
-- **Verdict:** adopt idea (with review gate)
-- **Idea:** query history by meaning (vector search) and by recency (SQL) together; consolidate after N new events with a cheaper model that distills events into candidate facts.
-- **Fixes:** better retrieval over job logs and post-mortems; lower cost than per-event memory updates. Supports P24, P25.
-- **Caveats:** distilled facts are proposals, never written directly to an agent-readable store (P33, P35). Procedures stay as versioned files.
-- **Lands in:** metrics/telemetry store design; post-mortem and rule-harvest jobs.
+### L-0006. Condense job history into proposed facts
+- **Source:** video walkthrough of a customer-service agent memory design (2026-12-29); two screenshots of its diagram seen, no code. Our notes: `ideas/job-history/notes.md`.
+- **Verdict:** adopt idea (design only; the build is deferred under P30)
+- **Idea:** plain code searches past jobs by meaning and by date, once a set number of new jobs has finished. A summarizer on a cheaper model turns that batch into proposed facts. Code rejects any without a word-for-word quote from a cited event. The owner approves the rest in one pull request per batch. Replaced facts are marked outdated, not deleted.
+- **Fixes:** a later job repeating a mistake that an earlier log explains, and paying to update memory after every job. Expected, not seen; no project has job history yet. Supports P24, P25, P33.
+- **Caveats:** the benefit is not measured. A quote proves that the text is in the log, not that the fact is true; only the owner checks that. Three data controls are part of the idea: mask credentials before indexing, leave out jobs whose data may not reach the model provider, and start no run when the repo is more public than its logs. The review on 2027-01-02 had no blocking findings. Its advice: first try letting the rule harvester propose cited facts from post-mortems; treat a job with no data marking as restricted; keep the summarizer's own runs out of the history it searches; run it supervised until it is promoted (P28); give the history job no internet route; and have post-mortems record missed lessons so that code can count them. Starting a build needs an accepted ADR that compares its cost with the lessons missed.
+- **Lands in:** a new section in [`docs/architecture.md`](architecture.md), kept to a short core, with the summarizer named as deferred.
+- **Review:** job-history
 
 ### L-0007. Retrieval (RAG) standard
 - **Source:** video walkthrough of an agent memory design (2026-12-29), plus our own gaps review.
