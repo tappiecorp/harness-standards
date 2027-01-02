@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "The acceptance tests for a slice are approved and merged before the author starts. Before the run that judges the work, code puts those tests, and the helper and config files listed with them, back from the default branch. Then it runs them.",
+    "prevents": "An author passing by editing, skipping or deleting the test that judges it. The sample slice manifest allows that today. Expected, not seen here.",
+    "lands_in": "Line 6 of standards/definition-of-done.md and templates/slice-manifest.yaml, once an accepted ADR allows the change to line 6."
+  }
+}
