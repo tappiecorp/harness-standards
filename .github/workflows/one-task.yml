@@ -28,8 +28,6 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
-          # Opened before the task form existed. Delete this line once both are closed.
-          EXEMPT_PRS: "49 50"
         run: |
           cp checks/one_task.py "$RUNNER_TEMP/one_task.py"
           git clone -q --no-checkout . "$RUNNER_TEMP/pr"

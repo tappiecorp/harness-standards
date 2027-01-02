@@ -8,7 +8,6 @@ If the pull request adds an ADR or changes an ADR's text, the issue's title must
 The issue's description needs the task form's fields: What is wanted, Why and Done when. Every Done when line ends with
 "review" (the owner looks) or "check: NAME", where NAME is a check that the main branch requires, so GitHub blocks the
 merge until it passes. The owner must be the last one who renamed the issue or edited its description.
-EXEMPT_PRS may list pull requests, by number, that skip the description rules because they are older than the form.
 Run it from the main branch, or a pull request could edit its own check. Exit 0: passes. Exit 1: fails.
 """
 import json, os, re, subprocess, sys
@@ -121,8 +120,7 @@ def check(base):
     renamed = renames(number)
     if renamed and (renamed[-1]["actor"] or {}).get("login") != boss:
         problems.append(f"the title of task #{number} was last changed by someone other than {boss}")
-    if os.environ["PR"] not in os.environ.get("EXEMPT_PRS", "").split():
-        problems += description_problems(number, boss, base)
+    problems += description_problems(number, boss, base)
     named = re.search(rf"\[ADR ({SLUG})\]$", issue["title"].strip())
     written = written_adrs(base)
     if len(written) > 1:

@@ -56,7 +56,7 @@ bad = total = 0
 
 
 def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R / "a.txt").write_text("x"), user="boss", state="open", renamed=(),
-         task=TASK, editor=None, edited=False, exempt="", **extra):
+         task=TASK, editor=None, edited=False, **extra):
     """SAYS is part of the expected failure, or None when it must pass."""
     global bad, total
     git("checkout", "-q", "-B", "pr", "main")
@@ -71,7 +71,7 @@ def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R /
                                    "body": task, "lastEditedAt": "2027-01-02T00:00:00Z" if editor or edited else None,
                                    "editor": editor and {"login": editor}}}}},
                                "repos/o/r/issues/7": {"title": title, "user": {"login": user}, "state": state, **extra}}))
-    p = subprocess.run([sys.executable, "-I", SCRIPT, "main"], cwd=R, env={**ENV, "EXEMPT_PRS": exempt}, capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-I", SCRIPT, "main"], cwd=R, env=ENV, capture_output=True, text=True)
     ok = (p.returncode == 0 and p.stdout == "PASS\n") if says is None else (p.returncode == 1 and says in p.stdout)
     total, bad = total + 1, bad + (not ok)
     print("ok  " if ok else "BAD ", what, "" if ok else f"-> {p.stdout}{p.stderr}")
@@ -132,9 +132,6 @@ case("one of two named checks isn't required", "doesn't require", task=done("- G
 case("an agent edited the description", "last edited by", editor="agent")
 case("a deleted account edited the description", "last edited by", edited=True)
 case("the owner edited the description", None, editor="boss")
-case("an exempt pull request with a blank task", None, task="", exempt="4 5")
-case("another pull request is exempt", "needs the heading", task="", exempt="55")
-case("an exempt pull request still needs the owner's task", "only boss can open", task="", exempt="5", user="agent")
 form = (SCRIPT.parent.parent / ".github/ISSUE_TEMPLATE/task.yml").read_text()
 total += 1
 if re.findall(r"^      label: (.+)$", form, re.M) != re.findall(r"^### (.+)$", TASK, re.M):
