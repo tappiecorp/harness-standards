@@ -4,8 +4,9 @@
 
 - Idea review (trial): viability, security and challenge reviewers, run in GitHub Actions and checked by code. Ledger entries can say `adopt idea` only with a passed review or an accepted ADR. Outcomes so far are in the idea-review README.
 - New check, `One task` (issue rules version 2): every pull request names one open issue that the owner opened. It fails if it writes an ADR which that issue's title doesn't name. It can't judge whether other changes belong to the task.
-- New issue form for tasks (issue rules version 3): what is wanted, why, when it is done and what is out of scope. GitHub requires the first three in the form. The `One task` check doesn't read them.
+- New issue form for tasks (issue rules version 3): what is wanted, why, when it is done and what is out of scope. GitHub requires the first three in the form.
 - Tasks link themselves (issue rules version 4): a task with `[PR 51]` in its title is the task for pull request 51, and a new workflow, `recheck-tasks`, runs the `One task` check again when one of the owner's issues changes. That workflow has write access to GitHub Actions, and to nothing else.
+- The `One task` check also reads the task's description (issue rules version 5). It fails if a required field is empty, if a "Done when" line doesn't end with `review` or a check that `main` requires, or if someone other than the owner edited the description last. It can't judge whether the results were reached. An edit to the task's text runs the check again.
 - Idea review: every real idea needs a claim that says what we would take, which failure it should prevent and where it would go. Without one, the pull request check fails and no review starts.
 - ADR rules version 2: every ADR from ADR-0007 on must pass the three reviews before it is accepted, and accepted ADRs are locked. The `Idea rules` check enforces both. Reviewers of an ADR can read the review's own code and the live rules of `main`.
 - Idea review: a run that stops before any reviewer starts no longer uses up a review round.

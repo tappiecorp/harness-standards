@@ -6,21 +6,30 @@ python3 -I one_task.py BASE    with PR, GITHUB_REPOSITORY and GH_TOKEN set, insi
 The task is an open issue, opened by the code owner. Either its title says [PR 51], with this pull request's number, or
 the description has exactly one line that says "Task: #12". If both are there, they must name the same issue.
 If the pull request adds an ADR or changes an ADR's text, the issue's title must end with [ADR short-title].
-Only the title counts, because GitHub's list of events says who last renamed an issue. That must be the owner too.
+The issue's description needs the task form's fields: What is wanted, Why and Done when. Every Done when line ends with
+"review" (the owner looks) or "check: NAME", where NAME is a check that the main branch requires, so GitHub blocks the
+merge until it passes. The owner must be the last one who renamed the issue or edited its description.
 Run it from the main branch, or a pull request could edit its own check. Exit 0: passes. Exit 1: fails.
 """
 import json, os, re, subprocess, sys
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+# As in .github/ISSUE_TEMPLATE/task.yml. Only the last may be empty.
+LABELS = ("What is wanted", "Why", "Done when", "Out of scope")
+DESCRIPTION = """query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $number) { body lastEditedAt editor { login } } } }"""
 
 
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
 
+def gh(*args):
+    return json.loads(subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True).stdout)
+
+
 def api(path):
-    return json.loads(subprocess.run(["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"],
-                                     capture_output=True, text=True, check=True).stdout)
+    return gh(f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}")
 
 
 def owner(base):
@@ -39,6 +48,64 @@ def renames(number):
         if len(more) < 100:
             return sorted(found, key=lambda e: e["id"])
         page += 1
+
+
+def required_checks(base):
+    """The checks that GitHub wants to pass before anything merges into BASE."""
+    rules = api(f"rules/branches/{base.removeprefix('origin/')}?per_page=100")
+    return {c["context"] for r in rules if r["type"] == "required_status_checks"
+            for c in r["parameters"]["required_status_checks"]}
+
+
+def has_words(text):
+    """Text holds a letter or digit, not counting HTML tags and codes such as &nbsp;."""
+    return re.search(r"[^\W_]", re.sub(r"<[^<>]*>|&#?\w+;", "", text)) is not None
+
+
+def result_problem(line, required):
+    """What is wrong with one Done when line, or None."""
+    if mark := re.search(r"\s[(*`]*review[)*`.]*$", line, re.I):  # first, so that a result may say "health check: fine"
+        result = line[:mark.start()]
+    elif mark := re.search(r"\bcheck[*`]*:", line, re.I):
+        result, name = line[:mark.start()], line[mark.end():].strip(' \t`*".')
+        if name not in required:
+            return f'names "{name}", which the main branch doesn\'t require; use review, or one of: {", ".join(sorted(required))}'
+    else:
+        return 'must end with "review" or "check: NAME"'
+    return None if has_words(result) else "has a mark but no result"
+
+
+def description_problems(number, boss, base):
+    """What is wrong with the task's description. Only GraphQL says who edited it, and it gives the text with it."""
+    name = os.environ["GITHUB_REPOSITORY"].split("/")
+    issue = gh("graphql", "-f", f"query={DESCRIPTION}", "-f", f"owner={name[0]}", "-f", f"name={name[1]}",
+               "-F", f"number={number}")["data"]["repository"]["issue"]
+    problems = []
+    if issue["lastEditedAt"] and (issue["editor"] or {}).get("login") != boss:
+        problems.append(f"the description of task #{number} was last edited by someone other than {boss}")
+    if html := re.search(r"<(?!https?://)[a-z/!?]", issue["body"], re.I):  # the owner must see all that is read here
+        problems.append(f'the description of task #{number} holds "{html[0]}", the start of HTML, which can hide text')
+    fields, here = {}, None
+    for line in (x.strip() for x in issue["body"].splitlines()):
+        label = " ".join(re.findall(r"[^\W_]+", line)).lower()
+        if label not in (x.lower() for x in LABELS):
+            fields.setdefault(here, []).append(line)
+        elif line.removeprefix("### ") not in LABELS or not line.startswith("### ") or line[4:] in fields:
+            problems.append(f'task #{number} has the line "{line}"; each field needs one heading, exactly as in the task form')
+        else:
+            here = line[4:]
+            fields[here] = []
+    for field in LABELS[:3]:
+        text = "\n".join(fields.get(field, []))
+        if field not in fields:
+            problems.append(f'task #{number} needs the heading "### {field}"; open tasks with the task form')
+        elif not has_words(text) or text.strip() == "_No response_":
+            problems.append(f'task #{number} says nothing under "{field}"')
+    required = required_checks(base)
+    for line in filter(None, fields.get("Done when", [])):
+        if problem := result_problem(line, required):
+            problems.append(f'the line "{line}" in task #{number} {problem}')
+    return problems
 
 
 def tagged(number, boss):
@@ -92,6 +159,7 @@ def check(base):
     renamed = renames(number)
     if renamed and (renamed[-1]["actor"] or {}).get("login") != boss:
         problems.append(f"the title of task #{number} was last changed by someone other than {boss}")
+    problems += description_problems(number, boss, base)
     named = re.search(rf"\[ADR ({SLUG})\]$", issue["title"].strip())
     written = written_adrs(base)
     if len(written) > 1:
@@ -102,10 +170,15 @@ def check(base):
     return problems
 
 
+def plain(text):
+    """Text for the log. GitHub acts on some codes in a log, and issue text must not reach it as one."""
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in text).replace("##[", "## [")
+
+
 if __name__ == "__main__":
     try:
         found = check(sys.argv[1])
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
-    print("\n".join("FAIL: " + x for x in found) or "PASS")
+    print("\n".join("FAIL: " + plain(x) for x in found) or "PASS")
     sys.exit(1 if found else 0)

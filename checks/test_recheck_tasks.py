@@ -69,11 +69,13 @@ case("GitHub refuses one, and the other still starts", {5: "a", 6: "b"}, {"a": [
 flow = (HERE.parent / ".github/workflows/recheck-tasks.yml").read_text()
 owner = re.findall(r"^\*[ \t]+@([\w-]+)[ \t]*$", (HERE.parent / ".github/CODEOWNERS").read_text(), re.M)
 check("the workflow acts only on issues of the owner in CODEOWNERS", re.findall(r"^    if: (.*)$", flow, re.M) ==
-      [f"github.event.issue.user.login == '{o}' && (github.event.action != 'edited' || github.event.changes.title)" for o in owner] and len(owner) == 1, owner)
+      [f"github.event.issue.user.login == '{o}'" for o in owner] and len(owner) == 1, owner)
 check("the workflow puts no event text in its commands", set(re.findall(r"github\.event[\w.]*", flow.split("steps:")[1])) ==
       {"github.event.repository.default_branch"}, flow)
-check("an ignored edit can't push out a waiting run", "  group: recheck-tasks-${{ github.event.issue.user.login }}"
-      "${{ github.event.action == 'edited' && !github.event.changes.title && github.run_id || '' }}\n" in flow, flow)
+check("an edit to an issue's title or text starts the workflow", re.findall(r"^    types: \[(.*)\]$", flow, re.M) ==
+      ["opened, edited, closed, reopened, deleted, transferred"], flow)
+check("a stranger's issue can't push out the owner's waiting run",
+      "  group: recheck-tasks-${{ github.event.issue.user.login }}\n" in flow, flow)
 named = re.findall(r"^run-name: (.*)$", (HERE.parent / ".github/workflows/one-task.yml").read_text(), re.M)
 check("one-task.yml names its runs the way the script looks for them", named == ['"One task: #${{ github.event.pull_request.number }}"'], named)
 print(f"{total} cases, {bad} wrong")

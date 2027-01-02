@@ -10,17 +10,16 @@ permissions: {}
 
 # One run covers every pull request, so if several wait, GitHub keeps only the newest. The group holds the
 # name of whoever opened the issue, or a stranger's issue could push the owner's waiting run out.
-# An edit that the job below ignores gets a group of its own for the same reason.
 concurrency:
-  group: recheck-tasks-${{ github.event.issue.user.login }}${{ github.event.action == 'edited' && !github.event.changes.title && github.run_id || '' }}
+  group: recheck-tasks-${{ github.event.issue.user.login }}
   cancel-in-progress: false
 
 jobs:
   recheck:
     name: Recheck tasks
     # Anyone can open an issue on a public repo. Only the owner's start this. A test compares the name with CODEOWNERS.
-    # The check reads only an issue's title, so other edits don't count. GitHub repeats each run only 50 times.
-    if: github.event.issue.user.login == 'hey-tappie' && (github.event.action != 'edited' || github.event.changes.title)
+    # The check reads the title and the description, so any edit counts, whoever made it.
+    if: github.event.issue.user.login == 'hey-tappie'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
