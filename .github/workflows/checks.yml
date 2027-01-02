@@ -106,3 +106,16 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r skills/idea-review/requirements.txt
           "$RUNNER_TEMP/venv/bin/python" skills/idea-review/tests/demo.py --repo .
+
+  hidden-numbers:
+    name: No hidden numbers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Plant limits and check that each one is flagged
+        run: python3 -I checks/test_hidden_numbers.py
+      - name: Flag limits written in skills and agent files
+        run: python3 -I checks/hidden_numbers.py

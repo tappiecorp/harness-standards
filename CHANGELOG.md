@@ -8,6 +8,7 @@
 - Idea review: a run that stops before any reviewer starts no longer uses up a review round.
 - Idea review: results are withheld for a whole sign-in token, not for text that only mentions one. The old check withheld every ADR review that included the review's own code.
 - Definition of done version 2: criterion 16, every outside idea has a complete claim (ADR-0005).
+- New check, `No hidden numbers`: a pull request fails when a skill or agent file states a limit as a number, such as a timeout, a round count or a spend cap (P13). Other projects can copy it from `checks/`.
 - Agents use their own account, and `main` needs the owner's approval as code owner (ADR-0006, ledger L-0009). The adoption guide has the setup steps.
 - The idea review's rule-breaking test runs on every pull request, not only before a review.
 - Idea review: only the latest review of an idea or ADR counts, and only if it ran on a commit of `main`. A rejected ADR can't be reopened or deleted. The ADR-0008 review found all three gaps.
