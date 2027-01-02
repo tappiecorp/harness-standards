@@ -29,6 +29,7 @@ An agent being told to do something is not a control. A requirement counts only 
 | [`standards/reviewer-verdict.md`](standards/reviewer-verdict.md) | Fail-closed reviewer verdict, with [JSON schema](standards/schemas/reviewer-verdict.schema.json) |
 | [`standards/handoff.md`](standards/handoff.md) | What a session must report at the end of a job, with [JSON schema](standards/schemas/handoff.schema.json) |
 | [`standards/visual-spec.md`](standards/visual-spec.md) | Platform-wide rules for diagrams, charts and metric definitions |
+| [`standards/retrieval.md`](standards/retrieval.md) | Rules for answering users' questions from documents: who may read what a search finds, and a check on every quote |
 | [`docs/contracts/runner-contract.md`](docs/contracts/runner-contract.md) | Reference contract for sandboxed, per-job agent runners |
 | [`docs/devops-practice-map.md`](docs/devops-practice-map.md) | DevOps practices, where each is covered, and where AI fits |
 | [`docs/theater-audit.md`](docs/theater-audit.md) | Controls that look stronger than they are, and what to do about each |
