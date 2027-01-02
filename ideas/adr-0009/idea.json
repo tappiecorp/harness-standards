@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "A standard for live agents in which plain code outside the sandbox enforces every rule: one gateway as the only way out (model calls and installs included), keys kept in a vault that only the gateway reads, tools closed by default, a check and a log entry before each call, hard limits, and no authority for outside text. Approval, draft and install rules switch on from config. The agent can tighten a rule but never loosen one. Tools that return private data are refused in version 1.",
+    "prevents": "A live agent that hostile text has steered changing a record, or sending data to a place that isn't listed, before anyone can stop it. Expected, not seen here, because we run no live agents.",
+    "lands_in": "A new standard, standards/runtime-agents.md, and ledger entry L-0008. Nothing is enforced here until a project builds the gateway."
+  }
+}
