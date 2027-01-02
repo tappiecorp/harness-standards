@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "Each job gets its own small state record. Plain code adds to it only when something checkable happens, such as a valid handoff, a pushed commit or a passed check. The status page is generated from those records, so no thread edits it. A stopped job restarts fresh from its last verified checkpoint.",
+    "prevents": "Parallel threads overwriting or trusting a stale shared status file, and restarted jobs redoing or skipping work.",
+    "lands_in": "A short section in docs/architecture.md."
+  }
+}
