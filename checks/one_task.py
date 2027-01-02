@@ -11,7 +11,7 @@ The issue's description needs the task form's fields: What is wanted, Why and Do
 merge until it passes. Two more fields show which tasks overlap. Idea holds a ledger number like L-0007, or "none".
 Files it will change holds one path per line, or a folder that ends in "/". The pull request may change only those files
 and CHANGELOG.md. If an older open task of the owner's has the same idea or shares a file, the newer one can't merge
-until the older one is closed. The owner must be the last one who renamed the issue or edited its description.
+until the older one is closed. Sharing only CHANGELOG.md or docs/ledger.md is fine. The owner must be the last one who renamed the issue or edited its description.
 Run it from the main branch, or a pull request could edit its own check. Exit 0: passes. Exit 1: fails.
 """
 import json, os, re, subprocess, sys
@@ -21,7 +21,8 @@ FIELDS = ("What is wanted", "Why", "Done when", "Idea", "Files it will change") 
 HEADING = re.compile(rf"^###[ \t]+({'|'.join(FIELDS)}|Out of scope)[ \t]*$", re.M)
 REMOTE = "refs/remotes/origin/"  # the full name, because a tag called origin/main would win over the short one
 IDEA = r"L-[0-9]{4}"
-SHARED = "CHANGELOG.md"  # nearly every change adds a line here, so it says nothing about overlap
+SHARED = "CHANGELOG.md"  # nearly every change adds a line here, so no task has to list it
+COMMON = (SHARED, "docs/ledger.md")  # every idea adds an entry to the ledger, so these say nothing about overlap
 DESCRIPTION = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) { body lastEditedAt editor { login } } } }"""
 
@@ -99,7 +100,7 @@ def covers(listed, path):
 def shared(mine, theirs):
     """The paths that two file lists have in common. A folder shares everything in it."""
     return sorted({b if covers(a, b) else a for a in mine for b in theirs
-                   if (covers(a, b) or covers(b, a)) and SHARED not in (a, b)})
+                   if (covers(a, b) or covers(b, a)) and not {a, b} & {*COMMON}})
 
 
 def overlaps(title, body, tasks):
@@ -227,9 +228,8 @@ def check(base):
 
 if __name__ == "__main__":
     try:
-        if not sys.argv[1].startswith(REMOTE):
-            raise ValueError(f"give the full name, {REMOTE}main")
-        found = check(sys.argv[1])
+        # A repeated run keeps the workflow file it started with, and older ones pass the short name.
+        found = check(REMOTE + sys.argv[1].removeprefix(REMOTE).removeprefix("origin/"))
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
     print("\n".join("FAIL: " + re.sub(r"[\r\n]", "?", x) for x in found) or "PASS")  # a file name can hold a line break

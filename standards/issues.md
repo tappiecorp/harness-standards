@@ -90,7 +90,19 @@ Two open tasks can cover the same work without anyone noticing. So each task nam
 
 - **An idea has one open task,** from its review until its result is merged. Several pull requests may use it.
 - **The lists are held to.** A pull request fails if it changes a file that its task doesn't list. If the work grows, the owner adds the file to the task.
-- `CHANGELOG.md` needs no listing and never counts as shared, because nearly every change adds a line to it.
+- `CHANGELOG.md` needs no listing and never counts as shared, because nearly every change adds a line to it. `docs/ledger.md` never counts as shared either, because every idea adds an entry, but a task must list it.
+- An idea without a ledger number yet has `none`. Its folder in `ideas/` then shows the overlap. The owner adds the number once the ledger has it.
+- A task made with an older form can have both fields too. The owner adds these lines at the end of its description, with a real number or `none`, and real paths:
+
+```text
+### Idea
+
+L-0007
+
+### Files it will change
+
+- standards/retrieval.md
+```
 - An idea number in a title counts too, so tasks from before these fields are still compared by idea.
 
 What this can't catch:

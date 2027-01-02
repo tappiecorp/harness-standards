@@ -67,7 +67,7 @@ bad = total = 0
 
 
 def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R / "a.txt").write_text("x"), user="boss", state="open", renamed=(), others=(),
-         task=TASK, editor=None, edited=False, **extra):
+         task=TASK, editor=None, base="refs/remotes/origin/main", edited=False, **extra):
     """SAYS is part of the expected failure, or None when it must pass."""
     global bad, total
     git("checkout", "-q", "-B", "pr", "main")
@@ -85,7 +85,7 @@ def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R /
                                "graphql number=7": {"data": {"repository": {"issue": {
                                    "body": task, "lastEditedAt": "2027-01-02T00:00:00Z" if editor or edited else None,
                                    "editor": editor and {"login": editor}}}}}}))
-    p = subprocess.run([sys.executable, "-I", SCRIPT, "refs/remotes/origin/main"], cwd=R, env=ENV, capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-I", SCRIPT, base], cwd=R, env=ENV, capture_output=True, text=True)
     ok = (p.returncode == 0 and p.stdout == "PASS\n") if says is None else (p.returncode == 1 and says in p.stdout)
     total, bad = total + 1, bad + (not ok)
     print("ok  " if ok else "BAD ", what, "" if ok else f"-> {p.stdout}{p.stderr}")
@@ -205,7 +205,12 @@ git("checkout", "-q", "-B", "pr", "main")
 git("commit", "-qam", "new owner")
 git("tag", "origin/main")
 case("a tag that looks like main names another owner", "only boss can open", user="agent")
+case("the same, in a repeated run with the short name", "only boss can open", user="agent", base="origin/main")
 git("tag", "-d", "origin/main")
+old = TASK.split("### Idea")[0] + "### Out of scope\n\nBuilding it.\n\n### Idea\n\nL-0007\n\n### Files it will change\n\n- a.txt"
+case("a task from the old form has the new fields in its last box", None, task=old)
+case("two ideas share only the ledger", None, task=about(files="a.txt\ndocs/ledger.md"), others=[other(6, "Old", body=about(files="docs/ledger.md"))])
+case("the ledger still needs listing", "which this changes: docs/ledger.md", edit=lambda: (R / "docs/ledger.md").write_text("x"))
 form = (SCRIPT.parent.parent / ".github/ISSUE_TEMPLATE/task.yml").read_text()
 total += 1
 if re.findall(r"^      label: (.+)$", form, re.M) != re.findall(r"^### (.+)$", TASK, re.M):
