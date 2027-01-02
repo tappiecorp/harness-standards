@@ -112,7 +112,7 @@ What this can't catch:
 - The same goal in two tasks with different files and no idea number in common.
 - An issue that was created without the script. GitHub still accepts it; only its pull requests fail.
 - A list that is wider than the work, such as `docs/`. It passes, but it makes more tasks wait.
-- A line in an older task that isn't a plain path. `task_link.py` warns about it, but the check on the newer task skips it. The older task's own pull requests fail.
+- A line in an older task that isn't a plain path, or a file list under a repeated heading. `task_link.py` warns about it, but the check on the newer task skips it. The older task's own pull requests fail.
 - A change that an agent made to an older task. Its account can edit, rename or close any issue, so it can make a newer task wait, or end the wait. Nothing merges without the owner, and GitHub shows the change on the issue.
 
 What still rests on the owner:

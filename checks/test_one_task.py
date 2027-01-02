@@ -215,6 +215,8 @@ case("both tasks list the changelog", None, task=about(files="a.txt\nCHANGELOG.m
 case("names that only start the same", None, others=[other(6, "Old", body=about(files="a.txt.bak"))])
 case("a pull request shares a file", None, others=[other(6, "Old", body=about(), pull_request={})])
 case("a list with HTML around it", "isn't a file or a folder", task=about(files="<details>\na.txt\n</details>"))
+case("a path in a code fence's first line", "isn't a file or a folder", task=about(files="```docs/\na.txt\n```"))
+case("a path in a hidden link definition", "isn't a file or a folder", task=about(files="a.txt\n[x]:\ndocs/"))
 case("a file name with a line break", "FAIL: task #7 doesn't list these files, which this changes: z\\n::notice::PASS", edit=lambda: (R / "z\n::notice::PASS").write_text("x"))
 git("checkout", "-q", "-B", "pr", "main")
 (R / ".github/CODEOWNERS").write_text("* @agent\n")

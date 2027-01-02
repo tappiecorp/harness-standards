@@ -104,13 +104,13 @@ def ideas(title, body):
 
 def files(body):
     """The paths in a task's file list, without list marks and code marks."""
-    found = [re.sub(r"^[-*][ \t]+", "", x).strip("`").strip() for x in fields(body)[0].get("Files it will change", [])]
+    found = [re.sub(r"^`([^`]*)`$", r"\1", re.sub(r"^[-*][ \t]+", "", x)) for x in fields(body)[0].get("Files it will change", [])]
     return [x for x in found if x and x != "_No response_"]
 
 
 def unreadable(body):
-    """The lines in a task's file list that aren't a plain path. Spaces, patterns and HTML aren't allowed."""
-    return [x for x in files(body) if not re.fullmatch(r"[^\s*?<>\\/]+(/[^\s*?<>\\/]+)*/?", x) or {".", ".."} & set(x.split("/"))]
+    """The lines in a task's file list that aren't a plain path. Anything that GitHub could hide isn't allowed."""
+    return [x for x in files(body) if not re.fullmatch(r"[^\s*?<>`:\\/]+(/[^\s*?<>`:\\/]+)*/?", x) or {".", ".."} & set(x.split("/"))]
 
 
 def covers(listed, path):

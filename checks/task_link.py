@@ -37,9 +37,9 @@ def main(draft, base=one_task.REMOTE + "main"):
     bare = [f"#{t['number']}" for t in tasks if not one_task.files(t["body"])]
     if bare:
         say.append(f"These open tasks list no files, so only an idea number could match: {', '.join(bare)}.")
-    odd = [f"#{t['number']}" for t in tasks if one_task.unreadable(t["body"])]
+    odd = [f"#{t['number']}" for t in tasks if one_task.unreadable(t["body"]) or one_task.fields(t["body"])[1]]
     if odd:
-        say.append(f"The file lists of these open tasks have lines that aren't plain paths, so a shared file could be missed: {', '.join(odd)}.")
+        say.append(f"These open tasks have a repeated heading or file lines that aren't plain paths, so a shared file could be missed: {', '.join(odd)}.")
     fields = {"template": "task.yml", "title": title, **{k: draft[k].strip() for k in LABELS if draft.get(k, "").strip()}}
     return 0, [*say, f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/issues/new?{urlencode(fields, quote_via=quote)}"]
 
