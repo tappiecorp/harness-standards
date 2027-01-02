@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""A pull request names one task, and may write only the ADR which that task names.
+"""A pull request has one task, and may write only the ADR which that task names.
 
 python3 -I one_task.py BASE    with PR, GITHUB_REPOSITORY and GH_TOKEN set, inside a clone whose HEAD is the pull request
 
-The description needs exactly one line that says "Task: #12". Issue 12 must be open and opened by the code owner.
+The task is an open issue, opened by the code owner. Either its title says [PR 51], with this pull request's number, or
+the description has exactly one line that says "Task: #12". If both are there, they must name the same issue.
 If the pull request adds an ADR or changes an ADR's text, the issue's title must end with [ADR short-title].
 The issue's description needs the task form's fields: What is wanted, Why and Done when. Every Done when line ends with
 "review" (the owner looks) or "check: NAME", where NAME is a check that the main branch requires, so GitHub blocks the
@@ -88,6 +89,17 @@ def description_problems(number, boss, base):
     return problems
 
 
+def tagged(number, boss):
+    """The owner's open issues whose title says [PR NUMBER]."""
+    found, page = [], 1
+    while True:
+        more = api(f"issues?state=open&creator={boss}&per_page=100&page={page}")
+        found += [str(i["number"]) for i in more if "pull_request" not in i and f"[PR {number}]" in i["title"]]
+        if len(more) < 100:
+            return found
+        page += 1
+
+
 def adr_text(commit, path):
     """An ADR without its status line, or None if it isn't there."""
     if not git("ls-tree", "--name-only", commit, "--", path).strip():
@@ -106,9 +118,17 @@ def check(base):
     boss = owner(base)
     body = visible(api(f"pulls/{os.environ['PR']}")["body"])
     tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t]*$", body, re.M | re.I)
-    if len(tasks) != 1 or not re.fullmatch(r"#[1-9][0-9]*", tasks[0]):
-        return [f'the description needs exactly one line like "Task: #12", naming one issue; found {tasks or "none"}']
-    number = tasks[0][1:]
+    if len(tasks) > 1 or tasks and not re.fullmatch(r"#[1-9][0-9]*", tasks[0]):
+        return [f'the description may have only one line like "Task: #12", naming one issue; found {tasks}']
+    titled = tagged(os.environ["PR"], boss)
+    if len(titled) > 1:
+        return [f"more than one open task says [PR {os.environ['PR']}] in its title: {', '.join('#' + n for n in titled)}"]
+    if tasks and titled and tasks[0] != "#" + titled[0]:
+        return [f"the description names task {tasks[0]}, but the title of task #{titled[0]} names this pull request"]
+    if not tasks and not titled:
+        return [f"no task: {boss} opens an issue with [PR {os.environ['PR']}] in its title, or the description names one "
+                'in a line like "Task: #12"']
+    number = titled[0] if titled else tasks[0][1:]
     issue = api(f"issues/{number}")
     if "pull_request" in issue:
         return [f"#{number} is a pull request, not an issue"]

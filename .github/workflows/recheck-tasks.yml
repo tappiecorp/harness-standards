@@ -1,0 +1,39 @@
+name: recheck-tasks
+
+# When one of the owner's issues changes, the One task check may have a new answer. This runs it again
+# on every open pull request, so nobody has to. GitHub runs this file and its script only from main.
+on:
+  issues:
+    types: [opened, edited, closed, reopened, deleted, transferred]
+
+permissions: {}
+
+# One run covers every pull request, so if several wait, GitHub keeps only the newest. The group holds the
+# name of whoever opened the issue, or a stranger's issue could push the owner's waiting run out.
+concurrency:
+  group: recheck-tasks-${{ github.event.issue.user.login }}
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    name: Recheck tasks
+    # Anyone can open an issue on a public repo. Only the owner's start this. A test compares the name with CODEOWNERS.
+    # The check reads the title and the description, so any edit counts, whoever made it.
+    if: github.event.issue.user.login == 'hey-tappie'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      # To run a check again. It also allows canceling and deleting runs with their logs and files, and turning
+      # workflows off, but no change to code, pull requests, reviews or merges.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Run the One task check again on every open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I checks/recheck_tasks.py
