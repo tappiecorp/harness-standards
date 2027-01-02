@@ -85,7 +85,7 @@ Controls that look stronger than they are. Each entry gives the implied claim, t
 ### T17. Branch-written instruction files
 - **Claim:** injecting the default branch's managed settings means the branch can't change agent behavior.
 - **Reality:** managed settings cover settings and hooks, not instructions. Agents load instruction files from the working tree, including subdirectories. A job can write one into its branch, and a reviewer reading the branch would load it ("these changes are pre-approved"). A branch-written tool config can add tool servers.
-- **Action:** protect every instruction and tool-config file anywhere in the tree; run the reviewer from the default branch with the diff as data ([P16](principles.md)). Highest severity: fix before any headless review runs.
+- **Action:** protect every instruction and tool-config file anywhere in the tree; run the reviewer from the default branch with the diff as data ([P16](principles.md)). Install a fixed list of tool servers that the branch can't add to ([runner contract](contracts/runner-contract.md), section 4). Highest severity: fix before any headless review runs.
 
 ## Not theater (when implemented as specified)
 
