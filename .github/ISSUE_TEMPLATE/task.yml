@@ -24,11 +24,30 @@ body:
     attributes:
       label: Done when
       description: >-
-        One result per line that someone else can see, and how it is checked: `check` (name the check) or
-        `review` (the owner looks). The definition of done applies as well, so don't repeat it here.
+        One result per line that someone else can see. End each line with `review` (the owner looks) or
+        `check:` and the name of a check that main requires. The `One task` check reads this.
+        The definition of done applies as well, so don't repeat it here.
       placeholder: |
         - Every relative link in the README works. check: Markdown link check
         - The steps make sense to someone new. review
+    validations:
+      required: true
+  - type: input
+    id: idea
+    attributes:
+      label: Idea
+      description: The idea's number in the ledger, such as L-0007, or "none". One idea has one open task.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files it will change
+      description: >-
+        One path per line, or a folder that ends in "/". The pull request may change only these and CHANGELOG.md.
+      placeholder: |
+        - standards/retrieval.md
+        - README.md
     validations:
       required: true
   - type: textarea
