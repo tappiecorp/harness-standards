@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "Code outside the author's session runs every required check in a clean CI job, on the base commit and on the head commit. The result that counts is the one the source host records for that job. The exit codes in the author's handoff become notes and never pass a gate.",
+    "prevents": "A job passing because its author reported a check result that is wrong or invented. Expected, not seen here.",
+    "lands_in": "An ADR, then lines 5 and 7 of standards/definition-of-done.md, with matching wording in standards/handoff.md, standards/hooks-and-enforcement.md and section 4 of docs/contracts/runner-contract.md."
+  }
+}
