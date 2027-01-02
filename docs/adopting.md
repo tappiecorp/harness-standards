@@ -78,3 +78,13 @@ A heavy process with nothing shipped through it is theater. Start with a day-one
 | Scale | promotion ladder and earned autonomy; model tier ladder; rule harvesting; batch merging | measured queueing or cost problems |
 
 Every stage keeps the two owner gates: approve the spec and plan, approve the merge.
+
+## Copy the hidden-numbers check
+
+[`checks/hidden_numbers.py`](../checks/hidden_numbers.py) fails when a skill or agent file states a limit as a number ([P13](principles.md)). It needs only Python.
+
+1. Copy the `checks/` folder and the `hidden-numbers` job from `.github/workflows/checks.yml`.
+2. If your files live elsewhere, pass the patterns: `python3 -I checks/hidden_numbers.py '.claude/skills/*/SKILL.md' '.claude/agents/*.md'`. A pattern that matches no file fails.
+3. Add `No hidden numbers` to your required checks. Until then it reports but doesn't block a merge.
+
+It matches words, so it can miss a limit phrased in an unusual way. It doesn't check that the number in config is enforced. It runs the pull request's own copy, so read any change to `checks/` before you approve it.
