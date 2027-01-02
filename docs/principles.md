@@ -38,7 +38,7 @@ Each principle states the rule, the failure it prevents, and where it is enforce
 
 **P15. Declared write paths.** Each job declares the paths it may write; a bundle touching anything else is rejected. Jobs with overlapping write paths never run at the same time.
 
-**P16. Instruction files are protected.** Agent instruction and tool-config files anywhere in the tree (for example `**/CLAUDE.md`, `**/CLAUDE.local.md`, `.claude/**`, `.mcp.json`, CI workflow files) cannot be changed by a headless job. The reviewer runs from the default branch's checkout with the diff supplied as data, so no branch-written file can load into it as instructions. *Prevents:* prompt injection into the review gate.
+**P16. Instruction files are protected.** Agent instruction and tool-config files anywhere in the tree (for example `**/CLAUDE.md`, `**/CLAUDE.local.md`, `.claude/**`, `.mcp.json`, `managed-mcp.json`, CI workflow files) cannot be changed by a headless job. The reviewer runs from the default branch's checkout with the diff supplied as data, so no branch-written file can load into it as instructions. *Prevents:* prompt injection into the review gate.
 
 **P17. Hard bounds on every loop.** Cap fix cycles, review rounds and wall time. A job past its caps stops as BLOCKED with evidence.
 
