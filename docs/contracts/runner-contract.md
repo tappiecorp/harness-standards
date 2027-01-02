@@ -1,6 +1,6 @@
 # Reference runner contract: sandboxed per-job agent runners
 
-- **Version:** 0.1 (2026-12-29), reference design. Adapt names, addresses and sizes to your environment; keep the guarantees.
+- **Version:** 0.2 (2027-01-01), reference design. Adapt names, addresses and sizes to your environment; keep the guarantees.
 - **Principles:** [P15–P19, P33](../principles.md).
 
 This contract states what a runner platform guarantees to the projects that use it. A consuming project owns which work runs headless, its protected paths, its review tiers and its workflows.
@@ -48,11 +48,13 @@ Sandbox VMs never run on the hypervisor that hosts the vault and app key.
 1. A project workflow is dispatched on the default branch; the job branch is an input. Workflows always run from the default branch's copy.
 2. The dispatcher (a service on the control host) polls for queued jobs. No inbound webhook.
 3. It mints a single-use, just-in-time runner registration, fetches the default branch's agent settings and hooks at the dispatched commit, reads the session key from the vault, and creates a linked clone of the golden image in a free slot.
-4. The default branch's settings and hooks are installed as root-owned managed settings. The session runs unprivileged; container tooling in the VM is rootless. The branch's own agent config is never trusted. Hooks shape behavior; they are not a security boundary — every rule that matters is also enforced by the dispatcher or CI.
+4. The default branch's settings and hooks are installed as root-owned managed settings. The session runs unprivileged; container tooling in the VM is rootless. The branch's own agent config is never trusted. Tool (MCP) servers come only from a fixed list, installed the same way and empty by default ([template](../../templates/managed-mcp.json)); adding one is a reviewed change on the default branch. Hooks shape behavior; they are not a security boundary — every rule that matters is also enforced by the dispatcher or CI.
 5. Repo in: checkout with a job-scoped read-only token.
 6. Commits out: the session writes a git bundle and a schema-valid [handoff](../../standards/handoff.md), uploaded as job artifacts. Sessions hold no write credential for the source host.
 7. The dispatcher validates the bundle: exactly one branch ref matching the job, ancestry from the dispatched commit, nothing outside declared write paths, no protected instruction files, size limits. Then it pushes and opens the PR.
 8. Teardown only after the dispatcher confirms outputs were received.
+
+For Claude Code, the fixed list is the file `/etc/claude-code/managed-mcp.json` on Linux. With it in place, servers from the repo, the user, plugins and the `--mcp-config` flag don't load. Limits: a session that gains root can change the file, and an app that starts the session, such as an editor, can still register its own servers. The list doesn't judge what a listed server does.
 
 ## 5. Credentials
 
@@ -86,7 +88,7 @@ Sandboxes: destroy all; nothing is lost. Runner host: reinstall, apply the confi
 
 1. Package managers work through the proxy with no DNS.
 2. Rootless container builds complete through the proxy.
-3. Managed settings take precedence over a branch's agent config.
+3. Managed settings take precedence over a branch's agent config. A tool server that the branch defines, in a file or through a start-up flag, never starts.
 4. Proxy deny logs show no unexpected hosts from a full session.
 5. Clone-to-ready time and per-kind peak resources measured and recorded.
 6. Every deny rule verified by a probe from each tier, including over any overlay network.
