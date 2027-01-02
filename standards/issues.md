@@ -1,6 +1,6 @@
 # Issue rules
 
-- **Version:** 5 (2027-01-02)
+- **Version:** 6 (2027-01-02)
 - **Principles:** [P9, P16, P24, P26](../docs/principles.md). Templates: [`templates/issues/`](../templates/issues/) and the [task form](../.github/ISSUE_TEMPLATE/task.yml).
 
 ## Issue types
@@ -42,7 +42,7 @@ When an issue that the owner opened is opened, renamed, edited, closed, reopened
 
 What it can't do:
 
-- It can't tell whether ordinary changes belong to the task. It only makes the task visible to the owner, who approves the merge.
+- It can't tell whether a change inside a listed file belongs to the task. It only makes the task visible to the owner, who approves the merge.
 - It can't see work that drifts before a pull request exists.
 - A session that is signed in as the owner can open or rename a task (ADR-0006 keeps agents on their own account).
 - If the repeated run can't start, the pull request keeps its old result. `recheck-tasks` then fails in the Actions tab, unless the pull request comes from a fork: that is only noted in its log. Nothing shows if someone with write access cancels it or turns it off. GitHub repeats a run at most 50 times, and only within 30 days. Editing the pull request's description or pushing to it runs the check anew. Someone with write access could use up the repeats on purpose.
@@ -57,22 +57,48 @@ The owner opens a task with the [task form](../.github/ISSUE_TEMPLATE/task.yml):
 | What is wanted | `wanted` | The outcome, not the solution |
 | Why | `why` | The problem, its impact and the evidence |
 | Done when | `done` | Results someone else can see, one per line, each ending with `check: NAME` or `review` for the owner's judgment (words from the [spec format](spec-format.md)) |
+| Idea | `idea` | The idea's number in the [ledger](../docs/ledger.md), such as `L-0007`, or `none` |
+| Files it will change | `files` | One path per line from the top of the repository, or a folder that ends in `/` |
 | Out of scope | `out-of-scope` | Nearby work this task leaves out; may stay empty |
 
 "Done when" says when the task can be closed. The [definition of done](definition-of-done.md) still applies to every job, and a task can't relax it.
 
-An agent may draft a task as a link that fills in the form. The owner reads it, corrects it and creates the issue. Values are URL-encoded, with `%0A` for a new line. If the pull request exists, the title in the link already ends with its number in brackets, or has it just before `[ADR short-title]`:
+An agent drafts a task with [`checks/task_link.py`](../checks/task_link.py), which looks for overlap and prints a link that fills in the form. The agent gives the owner the link together with what the script said. The owner reads the task, corrects it and creates the issue. If the pull request exists, the drafted title already ends with its number in brackets, or has it just before `[ADR short-title]`.
 
 ```text
-https://github.com/OWNER/REPO/issues/new?template=task.yml&title=...&wanted=...&why=...&done=...&out-of-scope=...
+python3 -I checks/task_link.py draft.json
 ```
+
+The draft is a JSON object with `title` and the link names above.
 
 The `One task` check fails a pull request unless its task's description has all of this:
 
-- The first three fields, each under the form's heading and with text in it. A blank issue, or one created another way without these, fails.
+- Every field except Out of scope, each under the form's heading and with text in it. A blank issue, or one created another way without these, fails.
 - A mark at the end of every "Done when" line.
 - After `check:`, the exact name of a check that the main branch requires. GitHub then blocks every merge until that check passes. Mark a result `review` if its check isn't required yet.
 - The owner as the last editor, if the description was edited. If an agent edited it, the owner reads it and saves an edit of their own.
+
+### Overlapping tasks
+
+Two open tasks can cover the same work without anyone noticing. So each task names its idea and its files, and code compares them with the owner's other open tasks:
+
+| In common | `task_link.py`, before the owner sees a link | `One task`, on the pull request |
+|---|---|---|
+| The same idea | Gives no link, and names the task to use | Fails the newer task's pull request as a duplicate |
+| A file, or a folder that holds it | Names the older task and the file, and gives the link | Fails the newer task's pull request until the older task is closed |
+| Nothing | Says so, and gives the link | Passes |
+
+- **An idea has one open task,** from its review until its result is merged. Several pull requests may use it.
+- **The lists are held to.** A pull request fails if it changes a file that its task doesn't list. If the work grows, the owner adds the file to the task.
+- `CHANGELOG.md` needs no listing and never counts as shared, because nearly every change adds a line to it.
+- An idea number in a title counts too, so tasks from before these fields are still compared by idea.
+
+What this can't catch:
+
+- The same goal in two tasks with different files and no idea number in common.
+- An issue that was created without the script. GitHub still accepts it; only its pull requests fail.
+- A list that is wider than the work, such as `docs/`. It passes, but it makes more tasks wait.
+- An older task's file list that an agent changed. That task's own pull requests then fail, but a newer task isn't warned.
 
 What still rests on the owner:
 

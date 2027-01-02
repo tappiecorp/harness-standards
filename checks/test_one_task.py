@@ -26,6 +26,16 @@ They are missing.
 - The links work. check: Markdown link check
 - It reads well. review
 
+### Idea
+
+none
+
+### Files it will change
+
+- a.txt
+- docs/adr/
+- .github/CODEOWNERS
+
 ### Out of scope
 
 _No response_
@@ -108,7 +118,7 @@ case("an ADR in a subfolder", "doesn't cover", title="x [ADR accounts]",
      edit=lambda: ((R / "docs/adr/x").mkdir(), (R / "docs/adr/x/0002-accounts.md").write_text(ADR)))
 case("only an ADR's status changes", None, edit=lambda: write(n0001_old=ADR.replace("proposed", "accepted")))
 case("the pull request names a new owner", "only boss can open", user="agent", edit=lambda: (R / ".github/CODEOWNERS").write_text("* @agent\n"))
-other = lambda number, title, **more: {"number": number, "title": title, **more}
+other = lambda number, title, **more: {"number": number, "title": title, "body": None, **more}
 case("the title names the pull request", None, body=None, title="Set up accounts [PR 5]")
 case("the title names two pull requests", None, body=None, title="Set up accounts [PR 4] [PR 5]")
 case("the title and the description agree", None, title="Set up accounts [PR 5]")
@@ -151,6 +161,42 @@ case("one of two named checks isn't required", "doesn't require", task=done("- G
 case("an agent edited the description", "last edited by", editor="agent")
 case("a deleted account edited the description", "last edited by", edited=True)
 case("the owner edited the description", None, editor="boss")
+
+
+def about(idea="none", files="- a.txt"):
+    """The usual task with another idea or other files."""
+    text = TASK.replace("### Idea\n\nnone", f"### Idea\n\n{idea}")
+    return text[:text.index("- a.txt")] + files + text[text.index("\n\n### Out of scope"):]
+
+
+a_and_b = lambda: [(R / n).write_text("x") for n in ("a.txt", "b.txt")]
+case("the task has an idea", None, task=about("L-0007"))
+case("the idea is in words", "one ledger number", task=about("the retrieval one"))
+case("two ideas", "one ledger number", task=about("L-0007, L-0008"))
+case("the title names an idea that the field leaves out", "its Idea field says none", title="Review L-0007")
+case("no idea field", '"### Idea" exactly once', task=TASK.replace("### Idea", "Idea"))
+case("no files", 'nothing under "Files it will change"', task=about(files="_No response_"))
+case("a file that isn't listed", "doesn't list these files, which this changes: b.txt", edit=a_and_b)
+case("a listed file is deleted and an unlisted one added", "which this changes: b.txt", task=about(files="docs/adr/0001-old.md"),
+     edit=lambda: (R / "docs/adr/0001-old.md").rename(R / "b.txt"))
+case("files in plain lines and code marks", None, task=about(files="`a.txt`\n* b.txt"), edit=a_and_b)
+case("the changelog needs no listing", None, edit=lambda: (R / "CHANGELOG.md").write_text("x"))
+case("a file in a listed folder", None, task=about(files="docs/"), edit=lambda: (R / "docs/x.md").write_text("x"))
+case("a folder without its slash covers nothing", "doesn't list", task=about(files="docs"), edit=lambda: (R / "docs/x.md").write_text("x"))
+case("a pattern for every file", "isn't a file or a folder", task=about(files="*"))
+case("the whole repository", "isn't a file or a folder", task=about(files="./"))
+case("a path that climbs out", "isn't a file or a folder", task=about(files="docs/../a.txt"))
+case("an older task has the same idea", "is a duplicate", task=about("L-0007"), others=[other(6, "Old", body=about("l-0007", "x.md"))])
+case("an older blank task names the idea in its title", "older open task #6 is for L-0007", task=about("L-0007"), others=[other(6, "Review L-0007", body=None)])
+case("a newer task has the same idea", None, task=about("L-0007"), others=[other(8, "New", body=about("L-0007", "x.md"))])
+case("both tasks have no idea", None, others=[other(6, "Old", body=about(files="x.md"))])
+case("an older task has a longer number", None, task=about("L-0007"), others=[other(6, "Review L-00071", body=None)])
+case("an older task shares a file", "#6 also changes a.txt; this waits", others=[other(6, "Old", body=about(files="x.md\na.txt"))])
+case("an older task has the folder", "#6 also changes docs/adr/", others=[other(6, "Old", body=about(files="docs/"))])
+case("a newer task shares a file", None, others=[other(8, "New", body=about())])
+case("both tasks list the changelog", None, task=about(files="a.txt\nCHANGELOG.md"), others=[other(6, "Old", body=about(files="CHANGELOG.md"))])
+case("names that only start the same", None, others=[other(6, "Old", body=about(files="a.txt.bak"))])
+case("a pull request shares a file", None, others=[other(6, "Old", body=about(), pull_request={})])
 form = (SCRIPT.parent.parent / ".github/ISSUE_TEMPLATE/task.yml").read_text()
 total += 1
 if re.findall(r"^      label: (.+)$", form, re.M) != re.findall(r"^### (.+)$", TASK, re.M):

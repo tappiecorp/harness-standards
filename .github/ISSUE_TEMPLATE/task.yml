@@ -32,6 +32,24 @@ body:
         - The steps make sense to someone new. review
     validations:
       required: true
+  - type: input
+    id: idea
+    attributes:
+      label: Idea
+      description: The idea's number in the ledger, such as L-0007, or "none". One idea has one open task.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files it will change
+      description: >-
+        One path per line, or a folder that ends in "/". The pull request may change only these and CHANGELOG.md.
+      placeholder: |
+        - standards/retrieval.md
+        - README.md
+    validations:
+      required: true
   - type: textarea
     id: out-of-scope
     attributes:

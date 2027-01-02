@@ -8,14 +8,19 @@ the description has exactly one line that says "Task: #12". If both are there, t
 If the pull request adds an ADR or changes an ADR's text, the issue's title must end with [ADR short-title].
 The issue's description needs the task form's fields: What is wanted, Why and Done when. Every Done when line ends with
 "review" (the owner looks) or "check: NAME", where NAME is a check that the main branch requires, so GitHub blocks the
-merge until it passes. The owner must be the last one who renamed the issue or edited its description.
+merge until it passes. Two more fields show which tasks overlap. Idea holds a ledger number like L-0007, or "none".
+Files it will change holds one path per line, or a folder that ends in "/". The pull request may change only those files
+and CHANGELOG.md. If an older open task of the owner's has the same idea or shares a file, the newer one can't merge
+until the older one is closed. The owner must be the last one who renamed the issue or edited its description.
 Run it from the main branch, or a pull request could edit its own check. Exit 0: passes. Exit 1: fails.
 """
 import json, os, re, subprocess, sys
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-FIELDS = ("What is wanted", "Why", "Done when")  # the required labels in .github/ISSUE_TEMPLATE/task.yml
+FIELDS = ("What is wanted", "Why", "Done when", "Idea", "Files it will change")  # the required labels in .github/ISSUE_TEMPLATE/task.yml
 HEADING = re.compile(rf"^###[ \t]+({'|'.join(FIELDS)}|Out of scope)[ \t]*$", re.M)
+IDEA = r"L-[0-9]{4}"
+SHARED = "CHANGELOG.md"  # nearly every change adds a line here, so it says nothing about overlap
 DESCRIPTION = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) { body lastEditedAt editor { login } } } }"""
 
@@ -62,23 +67,50 @@ def required_checks(base):
             for c in r["parameters"]["required_status_checks"]}
 
 
-def description_problems(number, boss, base):
-    """What is wrong with the task's description. Only GraphQL says who edited it, and it gives the text with it."""
-    name = os.environ["GITHUB_REPOSITORY"].split("/")
-    issue = gh("graphql", "-f", f"query={DESCRIPTION}", "-f", f"owner={name[0]}", "-f", f"name={name[1]}",
-               "-F", f"number={number}")["data"]["repository"]["issue"]
-    problems = []
-    if issue["lastEditedAt"] and (issue["editor"] or {}).get("login") != boss:
-        problems.append(f"the description of task #{number} was last edited by someone other than {boss}")
-    parts = HEADING.split(visible(issue["body"]))
-    found = list(zip(parts[1::2], (text.strip() for text in parts[2::2])))
+def fields(body):
+    """Each heading of the form in a task's description, with the text under it, in order."""
+    parts = HEADING.split(visible(body))
+    return [(label, text.strip()) for label, text in zip(parts[1::2], parts[2::2])]
+
+
+def ideas(title, body):
+    """The idea numbers in a task's Idea field and title. Tasks from before that field have only a title."""
+    return {n.upper() for text in (title, *(t for label, t in fields(body) if label == "Idea"))
+            for n in re.findall(rf"\b{IDEA}\b", text, re.I)}
+
+
+def files(body):
+    """The paths in a task's file list, without list marks and code marks."""
+    lines = [x for label, text in fields(body) if label == "Files it will change" for x in text.split("\n")]
+    found = [re.sub(r"^[-*][ \t]+", "", x.strip()).strip("`").strip() for x in lines]
+    return [x for x in found if x and x != "_No response_"]
+
+
+def covers(listed, path):
+    return path == listed or listed.endswith("/") and path.startswith(listed)
+
+
+def shared(mine, theirs):
+    """The paths that two file lists have in common. A folder shares everything in it."""
+    return sorted({b if covers(a, b) else a for a in mine for b in theirs
+                   if (covers(a, b) or covers(b, a)) and SHARED not in (a, b)})
+
+
+def overlaps(title, body, tasks):
+    """(issue, same ideas, shared files) for each of TASKS that has something in common with this title and description."""
+    found = [(t, sorted(ideas(title, body) & ideas(t["title"], t["body"])), shared(files(body), files(t["body"]))) for t in tasks]
+    return [x for x in found if x[1] or x[2]]
+
+
+def text_problems(name, title, body, required):
+    """What is wrong with the text of a task, which NAME describes."""
+    problems, found = [], fields(body)
     for field in FIELDS:
         texts = [text for label, text in found if label == field]
         if len(texts) != 1:
-            problems.append(f'task #{number} needs the heading "### {field}" exactly once; open tasks with the task form')
+            problems.append(f'{name} needs the heading "### {field}" exactly once; open tasks with the task form')
         elif texts[0] in ("", "_No response_"):
-            problems.append(f'task #{number} says nothing under "{field}"')
-    required = required_checks(base)
+            problems.append(f'{name} says nothing under "{field}"')
     for line in (x.strip() for label, text in found if label == "Done when" for x in text.split("\n")):
         named = re.fullmatch(r".*\w.*\s`?check`?:\s*`?(.+?)`?\.?", line, re.I)
         if named and named.group(1) not in required:
@@ -86,15 +118,35 @@ def description_problems(number, boss, base):
                             f"use review, or one of: {', '.join(sorted(required))}")
         elif line and not named and not re.fullmatch(r".*\w.*\s`?review`?\.?", line, re.I):
             problems.append(f'"{line}" must end with "review" or "check: NAME"')
+    idea = "".join(text for label, text in found if label == "Idea")
+    if idea not in ("", "_No response_"):
+        if not re.fullmatch(rf"{IDEA}|none", idea, re.I):
+            problems.append(f'{name} must have one ledger number like L-0007, or "none", under "Idea"')
+        elif ideas(title, "") - {idea.upper()}:
+            problems.append(f'the title of {name} names {", ".join(sorted(ideas(title, "")))}, but its Idea field says {idea}')
+    for path in files(body):
+        if not re.fullmatch(r"[^\s*?\\/]+(/[^\s*?\\/]+)*/?", path) or {".", ".."} & set(path.split("/")):
+            problems.append(f'"{path}" isn\'t a file or a folder ending in "/", written from the top of the repository')
     return problems
 
 
-def tagged(number, boss):
-    """The owner's open issues whose title says [PR NUMBER]."""
+def description_problems(number, title, boss, base):
+    """What is wrong with the task's description, and the description. Only GraphQL says who edited it."""
+    name = os.environ["GITHUB_REPOSITORY"].split("/")
+    issue = gh("graphql", "-f", f"query={DESCRIPTION}", "-f", f"owner={name[0]}", "-f", f"name={name[1]}",
+               "-F", f"number={number}")["data"]["repository"]["issue"]
+    problems = []
+    if issue["lastEditedAt"] and (issue["editor"] or {}).get("login") != boss:
+        problems.append(f"the description of task #{number} was last edited by someone other than {boss}")
+    return problems + text_problems(f"task #{number}", title, issue["body"], required_checks(base)), issue["body"]
+
+
+def open_tasks(boss):
+    """The owner's open issues."""
     found, page = [], 1
     while True:
         more = api(f"issues?state=open&creator={boss}&per_page=100&page={page}")
-        found += [str(i["number"]) for i in more if "pull_request" not in i and f"[PR {number}]" in i["title"]]
+        found += [i for i in more if "pull_request" not in i]
         if len(more) < 100:
             return found
         page += 1
@@ -107,11 +159,16 @@ def adr_text(commit, path):
     return [x for x in git("show", f"{commit}:{path}").split("\n") if not x.startswith("- **Status:**")]
 
 
+def changed(base, *where):
+    """Every path that this pull request adds, changes or deletes. A rename counts as both."""
+    start = git("merge-base", base, "HEAD").strip()
+    return git("diff", "--no-renames", "--name-only", "-z", start, "HEAD", "--", *where).split("\0")[:-1]
+
+
 def written_adrs(base):
     """Every ADR this pull request adds or rewrites. A change to only the status line, or a deletion, doesn't count."""
     start = git("merge-base", base, "HEAD").strip()
-    changed = git("diff", "--no-renames", "--name-only", "-z", start, "HEAD", "--", "docs/adr").split("\0")[:-1]
-    return [p for p in changed if adr_text("HEAD", p) not in (None, adr_text(start, p))]
+    return [p for p in changed(base, "docs/adr") if adr_text("HEAD", p) not in (None, adr_text(start, p))]
 
 
 def check(base):
@@ -120,7 +177,8 @@ def check(base):
     tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t]*$", body, re.M | re.I)
     if len(tasks) > 1 or tasks and not re.fullmatch(r"#[1-9][0-9]*", tasks[0]):
         return [f'the description may have only one line like "Task: #12", naming one issue; found {tasks}']
-    titled = tagged(os.environ["PR"], boss)
+    everything = open_tasks(boss)
+    titled = [str(i["number"]) for i in everything if f"[PR {os.environ['PR']}]" in i["title"]]
     if len(titled) > 1:
         return [f"more than one open task says [PR {os.environ['PR']}] in its title: {', '.join('#' + n for n in titled)}"]
     if tasks and titled and tasks[0] != "#" + titled[0]:
@@ -140,7 +198,16 @@ def check(base):
     renamed = renames(number)
     if renamed and (renamed[-1]["actor"] or {}).get("login") != boss:
         problems.append(f"the title of task #{number} was last changed by someone other than {boss}")
-    problems += description_problems(number, boss, base)
+    wrong, text = description_problems(number, issue["title"], boss, base)
+    problems += wrong
+    for task, same, both in overlaps(issue["title"], text, [i for i in everything if i["number"] < int(number)]):
+        if same:
+            problems.append(f"task #{number} is a duplicate: older open task #{task['number']} is for {', '.join(same)} too; use that one")
+        else:
+            problems.append(f"older open task #{task['number']} also changes {', '.join(both)}; this waits until it is closed")
+    extra = [p for p in changed(base) if p != SHARED and not any(covers(x, p) for x in files(text))]
+    if extra:
+        problems.append(f"task #{number} doesn't list these files, which this changes: {', '.join(extra)}")
     named = re.search(rf"\[ADR ({SLUG})\]$", issue["title"].strip())
     written = written_adrs(base)
     if len(written) > 1:
