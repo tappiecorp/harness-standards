@@ -28,7 +28,7 @@ Everything that decides or enforces is plain code. Agents produce artifacts; cod
 | Author | one slice manifest | a git bundle and a [handoff](../standards/handoff.md) | headless, in a sandbox |
 | Reviewer | the PR diff, as data | a fail-closed [verdict](../standards/reviewer-verdict.md) | headless, from the default branch's checkout, separate key (optionally another vendor) |
 | Post-mortem drafter | a failed or blocked job's artifacts and logs | a typed post-mortem draft ([P24](principles.md)) | headless, read-only |
-| Rule harvester | a phase's PRs, edits, rejections and post-mortems | candidate rules, each citing sources ([P35](principles.md)) | at phase gates, read-only |
+| Rule harvester | a phase's PRs, edits, rejections and post-mortems | candidate rules, each citing sources and the current code that follows or breaks it; PR text is read as untrusted data ([P35](principles.md)) | at phase gates, read-only |
 
 **Deferred until the core loop has run real jobs:** a project Q&A agent, and any new role the metrics don't justify ([P30](principles.md)).
 
@@ -47,7 +47,7 @@ Everything that decides or enforces is plain code. Agents produce artifacts; cod
 9. **Gate 2: owner merges**, or auto-merge where the skill's autonomy stage allows ([P29](principles.md)). Done is computed ([definition of done](../standards/definition-of-done.md)).
 10. **Integrate.** Open PRs from the phase rebase and re-run CI ([P20](principles.md)).
 11. **On failure.** BLOCKED with the failing criterion; a post-mortem draft; circuit breaker counts ([P18](principles.md)).
-12. **Phase gate.** Metrics review, rule harvest, theater audit, and a pass over the idea ledger: each item scheduled, parked with a reason, or deleted.
+12. **Phase gate.** Metrics review, including how often each rule was broken ([P35](principles.md)), rule harvest, theater audit, and a pass over the idea ledger: each item scheduled, parked with a reason, or deleted.
 
 ## 4. Deployment profiles
 

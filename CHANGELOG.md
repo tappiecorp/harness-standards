@@ -9,6 +9,7 @@
 - Idea review: results are withheld for a whole sign-in token, not for text that only mentions one. The old check withheld every ADR review that included the review's own code.
 - Definition of done version 2: criterion 16, every outside idea has a complete claim (ADR-0005).
 - Agents use their own account, and `main` needs the owner's approval as code owner (ADR-0006, ledger L-0009). The adoption guide has the setup steps.
+- Principle P35: candidate rules are checked against the current code, PR text is treated as untrusted, and plain code counts how often each accepted rule is broken. Nothing enforces this yet, because the rule harvester and the metrics job are not built.
 - The idea review's rule-breaking test runs on every pull request, not only before a review.
 - Idea review: only the latest review of an idea or ADR counts, and only if it ran on a commit of `main`. A rejected ADR can't be reopened or deleted. The ADR-0008 review found all three gaps.
 - Idea review: no setting in its `config.json` (limits, questions, required reading and hidden files) can change without a newer accepted ADR that lists exactly the new values. ADR-0003 already said so for the limits. The `Idea rules` check now enforces it.
