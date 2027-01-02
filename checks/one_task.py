@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A pull request has one task, and may write only the ADR which that task names.
 
-python3 -I one_task.py BASE    with PR, GITHUB_REPOSITORY and GH_TOKEN set, inside a clone whose HEAD is the pull request
+python3 -I one_task.py refs/remotes/origin/main    with PR, GITHUB_REPOSITORY and GH_TOKEN set, inside a clone whose HEAD is the pull request
 
 The task is an open issue, opened by the code owner. Either its title says [PR 51], with this pull request's number, or
 the description has exactly one line that says "Task: #12". If both are there, they must name the same issue.
@@ -19,6 +19,7 @@ import json, os, re, subprocess, sys
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 FIELDS = ("What is wanted", "Why", "Done when", "Idea", "Files it will change")  # the required labels in .github/ISSUE_TEMPLATE/task.yml
 HEADING = re.compile(rf"^###[ \t]+({'|'.join(FIELDS)}|Out of scope)[ \t]*$", re.M)
+REMOTE = "refs/remotes/origin/"  # the full name, because a tag called origin/main would win over the short one
 IDEA = r"L-[0-9]{4}"
 SHARED = "CHANGELOG.md"  # nearly every change adds a line here, so it says nothing about overlap
 DESCRIPTION = """query($owner: String!, $name: String!, $number: Int!) {
@@ -62,7 +63,7 @@ def renames(number):
 
 def required_checks(base):
     """The checks that GitHub wants to pass before anything merges into BASE."""
-    rules = api(f"rules/branches/{base.removeprefix('origin/')}?per_page=100")
+    rules = api(f"rules/branches/{base.removeprefix(REMOTE)}?per_page=100")
     return {c["context"] for r in rules if r["type"] == "required_status_checks"
             for c in r["parameters"]["required_status_checks"]}
 
@@ -84,6 +85,11 @@ def files(body):
     lines = [x for label, text in fields(body) if label == "Files it will change" for x in text.split("\n")]
     found = [re.sub(r"^[-*][ \t]+", "", x.strip()).strip("`").strip() for x in lines]
     return [x for x in found if x and x != "_No response_"]
+
+
+def unreadable(body):
+    """The lines in a task's file list that aren't a plain path. Spaces, patterns and HTML aren't allowed."""
+    return [x for x in files(body) if not re.fullmatch(r"[^\s*?<>\\/]+(/[^\s*?<>\\/]+)*/?", x) or {".", ".."} & set(x.split("/"))]
 
 
 def covers(listed, path):
@@ -124,9 +130,8 @@ def text_problems(name, title, body, required):
             problems.append(f'{name} must have one ledger number like L-0007, or "none", under "Idea"')
         elif ideas(title, "") - {idea.upper()}:
             problems.append(f'the title of {name} names {", ".join(sorted(ideas(title, "")))}, but its Idea field says {idea}')
-    for path in files(body):
-        if not re.fullmatch(r"[^\s*?\\/]+(/[^\s*?\\/]+)*/?", path) or {".", ".."} & set(path.split("/")):
-            problems.append(f'"{path}" isn\'t a file or a folder ending in "/", written from the top of the repository')
+    for path in unreadable(body):
+        problems.append(f'"{path}" isn\'t a file or a folder ending in "/", written from the top of the repository')
     return problems
 
 
@@ -161,8 +166,10 @@ def adr_text(commit, path):
 
 def changed(base, *where):
     """Every path that this pull request adds, changes or deletes. A rename counts as both."""
-    start = git("merge-base", base, "HEAD").strip()
-    return git("diff", "--no-renames", "--name-only", "-z", start, "HEAD", "--", *where).split("\0")[:-1]
+    start = git("merge-base", "--all", base, "HEAD").split()
+    if len(start) != 1:
+        raise ValueError("main and this pull request need exactly one newest commit in common")
+    return git("diff", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", *start, "HEAD", "--", *where).split("\0")[:-1]
 
 
 def written_adrs(base):
@@ -220,8 +227,10 @@ def check(base):
 
 if __name__ == "__main__":
     try:
+        if not sys.argv[1].startswith(REMOTE):
+            raise ValueError(f"give the full name, {REMOTE}main")
         found = check(sys.argv[1])
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
-    print("\n".join("FAIL: " + x for x in found) or "PASS")
+    print("\n".join("FAIL: " + re.sub(r"[\r\n]", "?", x) for x in found) or "PASS")  # a file name can hold a line break
     sys.exit(1 if found else 0)

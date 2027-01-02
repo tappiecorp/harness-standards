@@ -39,6 +39,7 @@ case("the same idea in a blank task's title", 1, "use open task #1", [{"number":
 case("a shared file", 0, "#1 (Other) also changes README.md", [task(1, "Other", files="README.md")])
 case("the same idea and a shared file elsewhere", 1, "use open task #2", [task(1, "A", files="README.md"), task(2, "B", "L-0007")])
 case("a blank task without an idea", 0, "only an idea number could match: #1", [{"number": 1, "title": "Tidy", "body": None}])
+case("an open task with an unreadable file list", 0, "aren't plain paths, so a shared file could be missed: #1", [task(1, "Other", files="README.md, x.md")])
 case("out of scope is passed on", 0, "No overlap", **{"out-of-scope": "Building it."})
 case("the files are missing", 1, 'nothing under "Files it will change"', files=None)
 case("a result has no mark", 1, 'must end with "review"', done="- It reads well.")

@@ -18,7 +18,7 @@ LABELS = {"wanted": "What is wanted", "why": "Why", "done": "Done when", "idea":
           "out-of-scope": "Out of scope"}  # the ids and labels in .github/ISSUE_TEMPLATE/task.yml
 
 
-def main(draft, base="origin/main"):
+def main(draft, base=one_task.REMOTE + "main"):
     wrong = [k for k in draft if k != "title" and k not in LABELS] + [k for k, v in draft.items() if not isinstance(v, str)]
     if wrong or not draft.get("title", "").strip():
         return 1, [f"FAIL: the draft needs a title, and only text under title, {', '.join(LABELS)}; wrong: {wrong or 'title'}"]
@@ -37,6 +37,9 @@ def main(draft, base="origin/main"):
     bare = [f"#{t['number']}" for t in tasks if not one_task.files(t["body"])]
     if bare:
         say.append(f"These open tasks list no files, so only an idea number could match: {', '.join(bare)}.")
+    odd = [f"#{t['number']}" for t in tasks if one_task.unreadable(t["body"])]
+    if odd:
+        say.append(f"The file lists of these open tasks have lines that aren't plain paths, so a shared file could be missed: {', '.join(odd)}.")
     fields = {"template": "task.yml", "title": title, **{k: draft[k].strip() for k in LABELS if draft.get(k, "").strip()}}
     return 0, [*say, f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/issues/new?{urlencode(fields, quote_via=quote)}"]
 

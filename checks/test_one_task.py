@@ -61,6 +61,7 @@ write(n0001_old=ADR)
 git("init", "-q", "-b", "main")
 git("add", "-A")
 git("commit", "-qm", "base")
+git("update-ref", "refs/remotes/origin/main", "main")
 
 bad = total = 0
 
@@ -84,7 +85,7 @@ def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R /
                                "graphql number=7": {"data": {"repository": {"issue": {
                                    "body": task, "lastEditedAt": "2027-01-02T00:00:00Z" if editor or edited else None,
                                    "editor": editor and {"login": editor}}}}}}))
-    p = subprocess.run([sys.executable, "-I", SCRIPT, "main"], cwd=R, env=ENV, capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-I", SCRIPT, "refs/remotes/origin/main"], cwd=R, env=ENV, capture_output=True, text=True)
     ok = (p.returncode == 0 and p.stdout == "PASS\n") if says is None else (p.returncode == 1 and says in p.stdout)
     total, bad = total + 1, bad + (not ok)
     print("ok  " if ok else "BAD ", what, "" if ok else f"-> {p.stdout}{p.stderr}")
@@ -197,6 +198,14 @@ case("a newer task shares a file", None, others=[other(8, "New", body=about())])
 case("both tasks list the changelog", None, task=about(files="a.txt\nCHANGELOG.md"), others=[other(6, "Old", body=about(files="CHANGELOG.md"))])
 case("names that only start the same", None, others=[other(6, "Old", body=about(files="a.txt.bak"))])
 case("a pull request shares a file", None, others=[other(6, "Old", body=about(), pull_request={})])
+case("a list with HTML around it", "isn't a file or a folder", task=about(files="<details>\na.txt\n</details>"))
+case("a file name with a line break", "FAIL: task #7 doesn't list these files, which this changes: z?::notice::PASS", edit=lambda: (R / "z\n::notice::PASS").write_text("x"))
+git("checkout", "-q", "-B", "pr", "main")
+(R / ".github/CODEOWNERS").write_text("* @agent\n")
+git("commit", "-qam", "new owner")
+git("tag", "origin/main")
+case("a tag that looks like main names another owner", "only boss can open", user="agent")
+git("tag", "-d", "origin/main")
 form = (SCRIPT.parent.parent / ".github/ISSUE_TEMPLATE/task.yml").read_text()
 total += 1
 if re.findall(r"^      label: (.+)$", form, re.M) != re.findall(r"^### (.+)$", TASK, re.M):
