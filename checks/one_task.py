@@ -17,8 +17,8 @@ Run it from the main branch, or a pull request could edit its own check. Exit 0:
 import json, os, re, subprocess, sys
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-FIELDS = ("What is wanted", "Why", "Done when", "Idea", "Files it will change")  # the required labels in .github/ISSUE_TEMPLATE/task.yml
-HEADING = re.compile(rf"^###[ \t]+({'|'.join(FIELDS)}|Out of scope)[ \t]*$", re.M)
+# As in .github/ISSUE_TEMPLATE/task.yml. Only the last may be empty.
+LABELS = ("What is wanted", "Why", "Done when", "Idea", "Files it will change", "Out of scope")
 REMOTE = "refs/remotes/origin/"  # the full name, because a tag called origin/main would win over the short one
 IDEA = r"L-[0-9]{4}"
 SHARED = "CHANGELOG.md"  # nearly every change adds a line here, so no task has to list it
@@ -37,11 +37,6 @@ def gh(*args):
 
 def api(path):
     return gh(f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}")
-
-
-def visible(text):
-    """Text without HTML comments, which GitHub doesn't show, and with plain line endings."""
-    return re.sub(r"<!--.*?(-->|\Z)", "", (text or "").replace("\r\n", "\n"), flags=re.S)
 
 
 def owner(base):
@@ -69,22 +64,47 @@ def required_checks(base):
             for c in r["parameters"]["required_status_checks"]}
 
 
+def has_words(text):
+    """Text holds a letter or digit, not counting HTML tags and codes such as &nbsp;."""
+    return re.search(r"[^\W_]", re.sub(r"<[^<>]*>|&#?\w+;", "", text)) is not None
+
+
+def result_problem(line, required):
+    """What is wrong with one Done when line, or None."""
+    if mark := re.search(r"\s[(*`]*review[)*`.]*$", line, re.I):  # first, so that a result may say "health check: fine"
+        result = line[:mark.start()]
+    elif mark := re.search(r"\bcheck[*`]*:", line, re.I):
+        result, name = line[:mark.start()], line[mark.end():].strip(' \t`*".')
+        if name not in required:
+            return f'names "{name}", which the main branch doesn\'t require; use review, or one of: {", ".join(sorted(required))}'
+    else:
+        return 'must end with "review" or "check: NAME"'
+    return None if has_words(result) else "has a mark but no result"
+
+
 def fields(body):
-    """Each heading of the form in a task's description, with the text under it, in order."""
-    parts = HEADING.split(visible(body))
-    return [(label, text.strip()) for label, text in zip(parts[1::2], parts[2::2])]
+    """The lines under each heading of the form in a task's description, and every line that looks like a wrong heading."""
+    found, wrong, here = {}, [], None
+    for line in (x.strip() for x in (body or "").splitlines()):
+        label = " ".join(re.findall(r"[^\W_]+", line)).lower()
+        if label not in (x.lower() for x in LABELS):
+            found.setdefault(here, []).append(line)
+        elif line.removeprefix("### ") not in LABELS or not line.startswith("### ") or line[4:] in found:
+            wrong.append(line)
+        else:
+            here = line[4:]
+            found[here] = []
+    return found, wrong
 
 
 def ideas(title, body):
     """The idea numbers in a task's Idea field and title. Tasks from before that field have only a title."""
-    return {n.upper() for text in (title, *(t for label, t in fields(body) if label == "Idea"))
-            for n in re.findall(rf"\b{IDEA}\b", text, re.I)}
+    return {n.upper() for text in (title, *fields(body)[0].get("Idea", [])) for n in re.findall(rf"\b{IDEA}\b", text, re.I)}
 
 
 def files(body):
     """The paths in a task's file list, without list marks and code marks."""
-    lines = [x for label, text in fields(body) if label == "Files it will change" for x in text.split("\n")]
-    found = [re.sub(r"^[-*][ \t]+", "", x.strip()).strip("`").strip() for x in lines]
+    found = [re.sub(r"^[-*][ \t]+", "", x).strip("`").strip() for x in fields(body)[0].get("Files it will change", [])]
     return [x for x in found if x and x != "_No response_"]
 
 
@@ -111,21 +131,21 @@ def overlaps(title, body, tasks):
 
 def text_problems(name, title, body, required):
     """What is wrong with the text of a task, which NAME describes."""
-    problems, found = [], fields(body)
-    for field in FIELDS:
-        texts = [text for label, text in found if label == field]
-        if len(texts) != 1:
-            problems.append(f'{name} needs the heading "### {field}" exactly once; open tasks with the task form')
-        elif texts[0] in ("", "_No response_"):
+    problems = []
+    if html := re.search(r"<(?!https?://)[a-z/!?]", body, re.I):  # the owner must see all that is read here
+        problems.append(f'the description of {name} holds "{html[0]}", the start of HTML, which can hide text')
+    found, wrong = fields(body)
+    problems += [f'{name} has the line "{line}"; each field needs one heading, exactly as in the task form' for line in wrong]
+    for field in LABELS[:-1]:
+        text = "\n".join(found.get(field, []))
+        if field not in found:
+            problems.append(f'{name} needs the heading "### {field}"; open tasks with the task form')
+        elif not has_words(text) or text.strip() == "_No response_":
             problems.append(f'{name} says nothing under "{field}"')
-    for line in (x.strip() for label, text in found if label == "Done when" for x in text.split("\n")):
-        named = re.fullmatch(r".*\w.*\s`?check`?:\s*`?(.+?)`?\.?", line, re.I)
-        if named and named.group(1) not in required:
-            problems.append(f'"{line}" names a check that the main branch doesn\'t require; '
-                            f"use review, or one of: {', '.join(sorted(required))}")
-        elif line and not named and not re.fullmatch(r".*\w.*\s`?review`?\.?", line, re.I):
-            problems.append(f'"{line}" must end with "review" or "check: NAME"')
-    idea = "".join(text for label, text in found if label == "Idea")
+    for line in filter(None, found.get("Done when", [])):
+        if problem := result_problem(line, required):
+            problems.append(f'the line "{line}" in {name} {problem}')
+    idea = "\n".join(filter(None, found.get("Idea", [])))
     if idea not in ("", "_No response_"):
         if not re.fullmatch(rf"{IDEA}|none", idea, re.I):
             problems.append(f'{name} must have one ledger number like L-0007, or "none", under "Idea"')
@@ -181,8 +201,8 @@ def written_adrs(base):
 
 def check(base):
     boss = owner(base)
-    body = visible(api(f"pulls/{os.environ['PR']}")["body"])
-    tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t]*$", body, re.M | re.I)
+    body = re.sub(r"<!--.*?(-->|\Z)", "", api(f"pulls/{os.environ['PR']}")["body"] or "", flags=re.S)
+    tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t\r]*$", body, re.M | re.I)
     if len(tasks) > 1 or tasks and not re.fullmatch(r"#[1-9][0-9]*", tasks[0]):
         return [f'the description may have only one line like "Task: #12", naming one issue; found {tasks}']
     everything = open_tasks(boss)
@@ -226,11 +246,16 @@ def check(base):
     return problems
 
 
+def plain(text):
+    """Text for the log. GitHub acts on some codes in a log, and issue text must not reach it as one."""
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in text).replace("##[", "## [")
+
+
 if __name__ == "__main__":
     try:
         # A repeated run keeps the workflow file it started with, and older ones pass the short name.
         found = check(REMOTE + sys.argv[1].removeprefix(REMOTE).removeprefix("origin/"))
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
-    print("\n".join("FAIL: " + re.sub(r"[\r\n]", "?", x) for x in found) or "PASS")  # a file name can hold a line break
+    print("\n".join("FAIL: " + plain(x) for x in found) or "PASS")
     sys.exit(1 if found else 0)

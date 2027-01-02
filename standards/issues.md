@@ -46,6 +46,7 @@ What it can't do:
 - It can't see work that drifts before a pull request exists.
 - A session that is signed in as the owner can open or rename a task (ADR-0006 keeps agents on their own account).
 - If the repeated run can't start, the pull request keeps its old result. `recheck-tasks` then fails in the Actions tab, unless the pull request comes from a fork: that is only noted in its log. Nothing shows if someone with write access cancels it or turns it off. GitHub repeats a run at most 50 times, and only within 30 days. Editing the pull request's description or pushing to it runs the check anew. Someone with write access could use up the repeats on purpose.
+- GitHub starts no workflow for an edit made with a workflow's own token. Someone with write access could change a task that way after the check has passed, and the old result would stay. The issue shows the edit.
 - GitHub shows one result per commit. If two open pull requests share their newest commit, the later result counts for both.
 
 ### What a task says
@@ -73,10 +74,11 @@ The draft is a JSON object with `title` and the link names above.
 
 The `One task` check fails a pull request unless its task's description has all of this:
 
-- Every field except Out of scope, each under the form's heading and with text in it. A blank issue, or one created another way without these, fails.
+- Every field except Out of scope, each once under the form's exact heading and with words in it. A blank issue, or one created another way without these, fails.
+- No HTML, because it can hide text from the owner or from the check. Links such as `<https://example.com>` are fine.
 - A mark at the end of every "Done when" line.
-- After `check:`, the exact name of a check that the main branch requires. GitHub then blocks every merge until that check passes. Mark a result `review` if its check isn't required yet.
-- The owner as the last editor, if the description was edited. If an agent edited it, the owner reads it and saves an edit of their own.
+- After `check:`, the exact name of one check that the main branch requires. GitHub then blocks every merge until that check passes. Mark a result `review` if its check isn't required yet.
+- The owner as the last editor, if the description was edited. If an agent edited it, the owner reads it and saves an edit of their own. Any edit by the owner counts as approval of the whole text, probably even a ticked checkbox.
 
 ### Overlapping tasks
 
@@ -92,6 +94,7 @@ Two open tasks can cover the same work without anyone noticing. So each task nam
 - **The lists are held to.** A pull request fails if it changes a file that its task doesn't list. If the work grows, the owner adds the file to the task.
 - `CHANGELOG.md` needs no listing and never counts as shared, because nearly every change adds a line to it. `docs/ledger.md` never counts as shared either, because every idea adds an entry, but a task must list it.
 - An idea without a ledger number yet has `none`. Its folder in `ideas/` then shows the overlap. The owner adds the number once the ledger has it.
+- An idea number in a title counts too, so tasks from before these fields are still compared by idea.
 - A task made with an older form can have both fields too. The owner adds these lines at the end of its description, with a real number or `none`, and real paths:
 
 ```text
@@ -103,7 +106,6 @@ L-0007
 
 - standards/retrieval.md
 ```
-- An idea number in a title counts too, so tasks from before these fields are still compared by idea.
 
 What this can't catch:
 
@@ -115,7 +117,7 @@ What this can't catch:
 
 What still rests on the owner:
 
-- Whether the text is any good, and whether a named check really tests that result. A passed check proves only what it tests.
+- Whether the text is any good, and whether a named check really tests that result. A passed check proves only what it tests, and some checks run from the pull request, which can weaken them.
 - Whether the `review` results were reached. The owner looks before closing the task. No check can tell that it happened.
 
 ## Agents and issues

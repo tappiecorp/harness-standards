@@ -49,5 +49,5 @@ if __name__ == "__main__":
         code, lines = main(json.loads(pathlib.Path(sys.argv[1]).read_text()))
     except Exception as e:  # no link without a finished search
         code, lines = 1, [f"FAIL: {e!r}"]
-    print("\n".join(lines))
+    print("\n".join(one_task.plain(x) for x in lines))
     sys.exit(code)
