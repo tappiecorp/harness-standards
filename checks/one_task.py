@@ -14,8 +14,8 @@ Run it from the main branch, or a pull request could edit its own check. Exit 0:
 import json, os, re, subprocess, sys
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-FIELDS = ("What is wanted", "Why", "Done when")  # the required labels in .github/ISSUE_TEMPLATE/task.yml
-HEADING = re.compile(rf"^###[ \t]+({'|'.join(FIELDS)}|Out of scope)[ \t]*$", re.M)
+# As in .github/ISSUE_TEMPLATE/task.yml. Only the last may be empty.
+LABELS = ("What is wanted", "Why", "Done when", "Out of scope")
 DESCRIPTION = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) { body lastEditedAt editor { login } } } }"""
 
@@ -30,11 +30,6 @@ def gh(*args):
 
 def api(path):
     return gh(f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}")
-
-
-def visible(text):
-    """Text without HTML comments, which GitHub doesn't show, and with plain line endings."""
-    return re.sub(r"<!--.*?(-->|\Z)", "", (text or "").replace("\r\n", "\n"), flags=re.S)
 
 
 def owner(base):
@@ -62,6 +57,24 @@ def required_checks(base):
             for c in r["parameters"]["required_status_checks"]}
 
 
+def has_words(text):
+    """Text holds a letter or digit, not counting HTML tags and codes such as &nbsp;."""
+    return re.search(r"[^\W_]", re.sub(r"<[^<>]*>|&#?\w+;", "", text)) is not None
+
+
+def result_problem(line, required):
+    """What is wrong with one Done when line, or None."""
+    if mark := re.search(r"\bcheck`?:", line, re.I):
+        result, name = line[:mark.start()], line[mark.end():].strip(" \t`.")
+        if name not in required:
+            return f'names "{name}", which the main branch doesn\'t require; use review, or one of: {", ".join(sorted(required))}'
+    elif end := re.search(r"\s`?review`?\.?$", line, re.I):
+        result = line[:end.start()]
+    else:
+        return 'must end with "review" or "check: NAME"'
+    return None if has_words(result) else "has a mark but no result"
+
+
 def description_problems(number, boss, base):
     """What is wrong with the task's description. Only GraphQL says who edited it, and it gives the text with it."""
     name = os.environ["GITHUB_REPOSITORY"].split("/")
@@ -70,22 +83,29 @@ def description_problems(number, boss, base):
     problems = []
     if issue["lastEditedAt"] and (issue["editor"] or {}).get("login") != boss:
         problems.append(f"the description of task #{number} was last edited by someone other than {boss}")
-    parts = HEADING.split(visible(issue["body"]))
-    found = list(zip(parts[1::2], (text.strip() for text in parts[2::2])))
-    for field in FIELDS:
-        texts = [text for label, text in found if label == field]
-        if len(texts) != 1:
-            problems.append(f'task #{number} needs the heading "### {field}" exactly once; open tasks with the task form')
-        elif texts[0] in ("", "_No response_"):
+    # What the owner sees and what is read here must be the same, so anything that could differ fails.
+    if "<!--" in issue["body"]:
+        problems.append(f'the description of task #{number} holds "<!--", which can hide text')
+    fields, here = {}, None
+    for line in (x.strip() for x in issue["body"].splitlines()):
+        label = " ".join(re.findall(r"[^\W_]+", line)).lower()
+        if label not in (x.lower() for x in LABELS):
+            fields.setdefault(here, []).append(line)
+        elif line.removeprefix("### ") not in LABELS or not line.startswith("### ") or line[4:] in fields:
+            problems.append(f'task #{number} has the line "{line}"; each field needs one heading, exactly as in the task form')
+        else:
+            here = line[4:]
+            fields[here] = []
+    for field in LABELS[:3]:
+        text = "\n".join(fields.get(field, []))
+        if field not in fields:
+            problems.append(f'task #{number} needs the heading "### {field}"; open tasks with the task form')
+        elif not has_words(text) or text.strip() == "_No response_":
             problems.append(f'task #{number} says nothing under "{field}"')
     required = required_checks(base)
-    for line in (x.strip() for label, text in found if label == "Done when" for x in text.split("\n")):
-        named = re.fullmatch(r".*\w.*\s`?check`?:\s*`?(.+?)`?\.?", line, re.I)
-        if named and named.group(1) not in required:
-            problems.append(f'"{line}" names a check that the main branch doesn\'t require; '
-                            f"use review, or one of: {', '.join(sorted(required))}")
-        elif line and not named and not re.fullmatch(r".*\w.*\s`?review`?\.?", line, re.I):
-            problems.append(f'"{line}" must end with "review" or "check: NAME"')
+    for line in filter(None, fields.get("Done when", [])):
+        if problem := result_problem(line, required):
+            problems.append(f'the line "{line}" in task #{number} {problem}')
     return problems
 
 
@@ -116,8 +136,8 @@ def written_adrs(base):
 
 def check(base):
     boss = owner(base)
-    body = visible(api(f"pulls/{os.environ['PR']}")["body"])
-    tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t]*$", body, re.M | re.I)
+    body = re.sub(r"<!--.*?(-->|\Z)", "", api(f"pulls/{os.environ['PR']}")["body"] or "", flags=re.S)
+    tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t\r]*$", body, re.M | re.I)
     if len(tasks) > 1 or tasks and not re.fullmatch(r"#[1-9][0-9]*", tasks[0]):
         return [f'the description may have only one line like "Task: #12", naming one issue; found {tasks}']
     titled = tagged(os.environ["PR"], boss)
@@ -151,10 +171,15 @@ def check(base):
     return problems
 
 
+def plain(text):
+    """Text for the log. GitHub acts on some codes in a log, and issue text must not reach it as one."""
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in text).replace("##[", "## [")
+
+
 if __name__ == "__main__":
     try:
         found = check(sys.argv[1])
     except Exception as e:  # fail closed
         found = [f"check error: {e!r}"]
-    print("\n".join("FAIL: " + x for x in found) or "PASS")
+    print("\n".join("FAIL: " + plain(x) for x in found) or "PASS")
     sys.exit(1 if found else 0)
