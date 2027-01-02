@@ -1,0 +1,38 @@
+name: Task
+description: One task for one or more pull requests. Only the owner opens these.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If this task includes an ADR, end the title with `[ADR short-title]`.
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What is wanted
+      description: The outcome, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem, who or what it affects, and links to the evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: >-
+        One result per line that someone else can see, and how it is checked: `check` (name the check) or
+        `review` (the owner looks). The definition of done applies as well, so don't repeat it here.
+      placeholder: |
+        - Every relative link in the README works. check: Markdown link check
+        - The steps make sense to someone new. review
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: Nearby work that this task leaves out. May stay empty.
