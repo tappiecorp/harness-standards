@@ -1,4 +1,6 @@
 name: one-task
+# recheck_tasks.py finds a pull request's own run by this name, because two pull requests can share a commit.
+run-name: "One task: #${{ github.event.pull_request.number }}"
 
 # pull_request_target runs this file and its script from main, so a pull request can't edit
 # its own check. The pull request is read as data: nothing in it is run.

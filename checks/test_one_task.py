@@ -35,7 +35,7 @@ git("commit", "-qm", "base")
 bad = total = 0
 
 
-def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R / "a.txt").write_text("x"), user="boss", state="open", renamed=(), **extra):
+def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R / "a.txt").write_text("x"), user="boss", state="open", renamed=(), others=(), **extra):
     """SAYS is part of the expected failure, or None when it must pass."""
     global bad, total
     git("checkout", "-q", "-B", "pr", "main")
@@ -44,8 +44,11 @@ def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R /
     git("commit", "-qm", "change", "--allow-empty")
     events = [{"id": i, "event": "renamed", "actor": who and {"login": who}} for i, who in enumerate(renamed)]
     pages = {f"repos/o/r/issues/7/events?per_page=100&page={n + 1}": events[n * 100:n * 100 + 100] for n in range(len(events) // 100 + 1)}
-    API.write_text(json.dumps({"repos/o/r/pulls/5": {"body": body}, **pages,
-                               "repos/o/r/issues/7": {"title": title, "user": {"login": user}, "state": state, **extra}}))
+    task = {"number": 7, "title": title, "user": {"login": user}, "state": state, **extra}
+    listed = [*others, *([task] if user == "boss" and state == "open" else [])]  # what GitHub's filters would return
+    pages |= {f"repos/o/r/issues?state=open&creator=boss&per_page=100&page={n + 1}": listed[n * 100:n * 100 + 100]
+              for n in range(len(listed) // 100 + 1)}
+    API.write_text(json.dumps({"repos/o/r/pulls/5": {"body": body}, **pages, "repos/o/r/issues/7": task}))
     p = subprocess.run([sys.executable, "-I", SCRIPT, "main"], cwd=R, env=ENV, capture_output=True, text=True)
     ok = (p.returncode == 0 and p.stdout == "PASS\n") if says is None else (p.returncode == 1 and says in p.stdout)
     total, bad = total + 1, bad + (not ok)
@@ -55,12 +58,12 @@ def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R /
 new = lambda: write(n0002_accounts=ADR)
 case("one task, no ADR", None)
 case("the line has Windows line endings", None, body="Hello\r\nTask: #7\r\nBye")
-case("no description", "exactly one line", body=None)
-case("no task", "exactly one line", body="Fixes things")
-case("two task lines", "exactly one line", body="Task: #7\nTask: #8")
-case("two tasks on one line", "exactly one line", body="Task: #7, #8")
-case("a task in words", "exactly one line", body="Task: tidy up")
-case("the task is hidden in a comment", "exactly one line", body="<!--\nTask: #7\n-->")
+case("no description", "no task", body=None)
+case("no task", "no task", body="Fixes things")
+case("two task lines", "only one line", body="Task: #7\nTask: #8")
+case("two tasks on one line", "only one line", body="Task: #7, #8")
+case("a task in words", "only one line", body="Task: tidy up")
+case("the task is hidden in a comment", "no task", body="<!--\nTask: #7\n-->")
 case("the issue doesn't exist", "check error", body="Task: #9")
 case("the task is a pull request", "not an issue", pull_request={})
 case("the task is closed", "is closed", state="closed")
@@ -80,5 +83,21 @@ case("an ADR in a subfolder", "doesn't cover", title="x [ADR accounts]",
      edit=lambda: ((R / "docs/adr/x").mkdir(), (R / "docs/adr/x/0002-accounts.md").write_text(ADR)))
 case("only an ADR's status changes", None, edit=lambda: write(n0001_old=ADR.replace("proposed", "accepted")))
 case("the pull request names a new owner", "only boss can open", user="agent", edit=lambda: (R / ".github/CODEOWNERS").write_text("* @agent\n"))
+other = lambda number, title, **more: {"number": number, "title": title, **more}
+case("the title names the pull request", None, body=None, title="Set up accounts [PR 5]")
+case("the title names two pull requests", None, body=None, title="Set up accounts [PR 4] [PR 5]")
+case("the title and the description agree", None, title="Set up accounts [PR 5]")
+case("the title names the pull request and its ADR", None, body=None, title="x [PR 5] [ADR accounts]", edit=new)
+case("the title names the pull request but not its ADR", "doesn't cover", body=None, title="x [PR 5]", edit=new)
+case("the title names a longer number", "no task", body=None, title="x [PR 51]")
+case("the title only mentions the number", "no task", body=None, title="Fix PR 5")
+case("an agent opened the titled task", "no task", body=None, title="x [PR 5]", user="agent")
+case("the titled task is closed", "no task", body=None, title="x [PR 5]", state="closed")
+case("an agent added the number to the owner's task", "last changed by", body=None, title="x [PR 5]", renamed=["agent"])
+case("two tasks name the pull request", "more than one open task", body=None, title="x [PR 5]", others=[other(8, "y [PR 5]")])
+case("the description names another task", "names task #7, but", others=[other(8, "y [PR 5]")])
+case("a pull request's own title doesn't count", "no task", body=None, others=[other(8, "y [PR 5]", pull_request={})])
+case("the titled task is on the second page", None, body=None, title="x [PR 5]", others=[other(n, "y") for n in range(100, 200)])
+case("an unfinished task line", "only one line", body="Task: #TBD", title="x [PR 5]")
 print(f"{total} cases, {bad} wrong")
 sys.exit(1 if bad else 0)
