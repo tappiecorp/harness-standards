@@ -10,8 +10,9 @@ permissions: {}
 
 # One run covers every pull request, so if several wait, GitHub keeps only the newest. The group holds the
 # name of whoever opened the issue, or a stranger's issue could push the owner's waiting run out.
+# An edit that the job below ignores gets a group of its own for the same reason.
 concurrency:
-  group: recheck-tasks-${{ github.event.issue.user.login }}
+  group: recheck-tasks-${{ github.event.issue.user.login }}${{ github.event.action == 'edited' && !github.event.changes.title && github.run_id || '' }}
   cancel-in-progress: false
 
 jobs:

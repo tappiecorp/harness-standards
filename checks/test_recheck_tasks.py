@@ -72,6 +72,8 @@ check("the workflow acts only on issues of the owner in CODEOWNERS", re.findall(
       [f"github.event.issue.user.login == '{o}' && (github.event.action != 'edited' || github.event.changes.title)" for o in owner] and len(owner) == 1, owner)
 check("the workflow puts no event text in its commands", set(re.findall(r"github\.event[\w.]*", flow.split("steps:")[1])) ==
       {"github.event.repository.default_branch"}, flow)
+check("an ignored edit can't push out a waiting run", "  group: recheck-tasks-${{ github.event.issue.user.login }}"
+      "${{ github.event.action == 'edited' && !github.event.changes.title && github.run_id || '' }}\n" in flow, flow)
 named = re.findall(r"^run-name: (.*)$", (HERE.parent / ".github/workflows/one-task.yml").read_text(), re.M)
 check("one-task.yml names its runs the way the script looks for them", named == ['"One task: #${{ github.event.pull_request.number }}"'], named)
 print(f"{total} cases, {bad} wrong")
