@@ -55,12 +55,13 @@ Format: [`templates/ledger-entry.md`](../templates/ledger-entry.md). Capture pro
 - **Lands in:** metrics/telemetry store design; post-mortem and rule-harvest jobs.
 
 ### L-0007. Retrieval (RAG) standard
-- **Source:** video walkthrough of an agent memory design (2026-12-29), plus our own gaps review.
-- **Verdict:** adopt idea; write as a standard
-- **Idea:** the index enforces source-document permissions at query time; every claim cites a retrieved chunk, and plain code verifies the cited text exists; retrieved text is treated as data; a labeled test set measures retrieval and answer faithfulness; chunks carry document version and index date, and superseded versions are removed; hybrid search (meaning + recency/exact match).
-- **Fixes:** data leakage through the index, uncited or invented answers, injection via documents, silent staleness. Extends P5, P16, P22, P33.
-- **Caveats:** for controlled data, decide by ADR what may be indexed at all before building anything.
-- **Lands in:** a new standards/retrieval.md; definition of done rows for retrieval features.
+- **Source:** video walkthrough of an agent memory design (2026-12-29); two screenshots of its diagram seen, no code. Our notes: `ideas/document-retrieval/notes.md`.
+- **Verdict:** adopt idea
+- **Idea:** plain code searches only documents the signed-in user may read, and asks the source again before it uses a passage. The model gets the question and passages, and has no tools, network, keys or memory. Plain code then confirms that every quote is word for word in a passage from that call, and withholds the answer if one is not.
+- **Fixes:** documents leaked through a search index, and invented citations. Expected, not seen; no retrieval runs here. Extends P33, which asks for cited sources but names no check.
+- **Caveats:** the source shows only a basic search; the protections are our own design and are unmeasured. The quote check proves that a quote exists, not that it supports the statement or that the document is true. Hostile text in a document can still shape an answer, including a bad address or instruction to the reader. Wrong permissions at the source pass through. Controlled data and private personal data stay out until an accepted ADR allows them. Agents that search through a tool are not covered. Nothing is enforced until a project builds it, and retrieval can't go live there until the tests are a required check and pass. The reviewers asked for a short required core, with the other rules as guidance. They also asked the standard to cover permissions finer than a whole document, deletion of old index copies, permission keys that can't read content, and forged or expired sessions.
+- **Lands in:** a new standards/retrieval.md.
+- **Review:** document-retrieval
 
 ### L-0008. Runtime (interactive) agent standard
 - **Source:** video walkthrough of a customer-service agent harness (2026-12-29); two screenshots of its diagram seen, no code. Our notes: `ideas/runtime-agents/notes.md`.
