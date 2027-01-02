@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "Unattended jobs never compact. As an agent works, it writes its decisions, failed attempts and next steps to a notes file. When the conversation reaches a size set in config, plain code ends that session and starts a fresh one on the same job, with the same files plus the notes. The notes are only advice and never count as progress.",
+    "prevents": "A long job losing a decision or failed attempt in a summary, then contradicting or repeating it. Expected, not seen here.",
+    "lands_in": "Short additions to docs/architecture.md, standards/handoff.md and standards/hooks-and-enforcement.md."
+  }
+}
