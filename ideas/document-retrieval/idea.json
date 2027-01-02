@@ -1,0 +1,8 @@
+{
+  "ledger_id": "L-0007",
+  "claim": {
+    "take": "Permission checks in plain code on every search, and plain code that confirms each quoted source exists before an answer is shown.",
+    "prevents": "Leaked documents and invented citations. Expected, not seen here.",
+    "lands_in": "A new standard, standards/retrieval.md."
+  }
+}
