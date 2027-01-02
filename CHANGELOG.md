@@ -20,7 +20,9 @@
 - Idea review: only the latest review of an idea or ADR counts, and only if it ran on a commit of `main`. A rejected ADR can't be reopened or deleted. The ADR-0008 review found all three gaps.
 - Idea review: no setting in its `config.json` (limits, questions, required reading and hidden files) can change without a newer accepted ADR that lists exactly the new values. ADR-0003 already said so for the limits. The `Idea rules` check now enforces it.
 - P11: contract values are compared with business limits held where agents can't change them. The adoption guide says how to check it. This repo has no such limits, so nothing here enforces it.
+- Architecture 0.2: a job history section, design only (ledger L-0006). Code selects past jobs, an agent only proposes facts with a quoted source, and the owner approves them. The history summarizer is named as deferred; the rule harvester is tried first.
 - Runner contract 0.2: agent sessions load tool (MCP) servers only from a fixed list that the branch can't change. The list is empty by default, and there is a template for it.
+- New standard, [answering questions from documents](standards/retrieval.md) (ledger L-0007): code checks the user's permission on every search and checks every quote before an answer is shown. It applies only once a project adds such a feature. Nothing here enforces it, and the design has not been built yet.
 
 ## v0.1.0 — 2026-12-29
 

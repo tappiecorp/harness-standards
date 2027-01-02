@@ -78,7 +78,7 @@ Each principle states the rule, the failure it prevents, and where it is enforce
 
 ## 6. Memory and supply chain
 
-**P33. Every kind of agent memory has a reviewed home.** No agent-writable memory persists across jobs without review. Working context is fresh per job; facts live in the glossary, ADRs and inventory; history (logs, post-mortems) is read-only to agents; procedures are versioned skills; retrieved answers cite their source; the model version is pinned; "do later" is a deterministic scheduler, never a model remembering. *Prevents:* one poisoned input teaching a permanent bad rule.
+**P33. Every kind of agent memory has a reviewed home.** No agent-writable memory persists across jobs without review. Working context is fresh per job; facts live in the glossary, ADRs and inventory; history (logs, post-mortems) is read-only to agents; procedures are versioned skills; retrieved answers cite their source ([retrieval standard](../standards/retrieval.md)); the model version is pinned; "do later" is a deterministic scheduler, never a model remembering. *Prevents:* one poisoned input teaching a permanent bad rule.
 
 **P34. Pin every third-party skill and plugin.** No auto-updating plugins in the harness. Pin to a reviewed commit, vendor what you keep, and treat each update as a PR to protected instruction files.
 
