@@ -1,0 +1,38 @@
+name: one-task
+
+# pull_request_target runs this file and its script from main, so a pull request can't edit
+# its own check. The pull request is read as data: nothing in it is run.
+# "edited" runs the check again when the description changes.
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  one-task:
+    name: One task
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the pull request names one task, which covers any ADR
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp checks/one_task.py "$RUNNER_TEMP/one_task.py"
+          git clone -q --no-checkout . "$RUNNER_TEMP/pr"
+          cd "$RUNNER_TEMP/pr"
+          git fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/pull/$PR/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          git update-ref --no-deref HEAD FETCH_HEAD
+          python3 -I "$RUNNER_TEMP/one_task.py" "origin/${{ github.event.repository.default_branch }}"
