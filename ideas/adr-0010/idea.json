@@ -1,0 +1,7 @@
+{
+  "claim": {
+    "take": "A rule that main gates on one check result, Verified, produced only by code running from main and signed by a dedicated GitHub App whose key lives in a main-only environment; the seven app-tied required checks are replaced by this one, tied to that App as its expected source.",
+    "prevents": "An account with write access getting main to accept a passing required-check result that the repository's own checks on main never produced, because main currently trusts any GitHub Actions result carrying a required check's name.",
+    "lands_in": "The main ruleset, a new signer GitHub App and environment, a workflow that runs from main, and docs/adr/0010-verified-check-results.md."
+  }
+}
