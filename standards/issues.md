@@ -38,14 +38,15 @@ If both are there, they must name the same issue. Two open tasks can't name the 
 
 The `One task` check (`checks/one_task.py`) enforces this. It reads only the issue's title, because GitHub records who last renamed an issue, and that must be the owner.
 
-When an issue that the owner opened is opened, edited, closed, reopened, deleted or transferred, the `recheck-tasks` workflow runs the check again on every open pull request. So the owner creates the task and tells nobody. The workflow needs write access to GitHub Actions. Misused, that could start, cancel or delete workflow runs, including a paid idea review. It can't change code or pull requests, approve or merge. It runs only from `main` and reads no text from issues or pull requests.
+When an issue that the owner opened is opened, renamed, closed, reopened, deleted or transferred, the `recheck-tasks` workflow runs the check again on every open pull request. So the owner creates the task and tells nobody. The workflow needs write access to GitHub Actions. Misused, that could cancel or delete workflow runs with their logs and files, including those of idea reviews, or turn workflows off. It can't start the paid idea reviewers, which only the owner can. It can't change code or pull requests, approve or merge. It runs only from `main` and reads no text from issues or pull requests.
 
 What it can't do:
 
 - It can't tell whether ordinary changes belong to the task. It only makes the task visible to the owner, who approves the merge.
 - It can't see work that drifts before a pull request exists.
 - A session that is signed in as the owner can open or rename a task (ADR-0006 keeps agents on their own account).
-- If the repeated run can't start, the pull request keeps its old result, and `recheck-tasks` fails in the Actions tab. GitHub repeats a run at most 50 times, and only within 30 days. Editing the pull request's description or pushing to it runs the check anew.
+- If the repeated run can't start, the pull request keeps its old result. `recheck-tasks` then fails in the Actions tab, unless the pull request comes from a fork: that is only noted in its log. Nothing shows if someone with write access cancels it or turns it off. GitHub repeats a run at most 50 times, and only within 30 days. Editing the pull request's description or pushing to it runs the check anew. Someone with write access could use up the repeats on purpose.
+- GitHub shows one result per commit. If two open pull requests share their newest commit, the later result counts for both.
 
 ### What a task says
 
