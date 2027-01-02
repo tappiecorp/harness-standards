@@ -102,6 +102,8 @@ jobs:
           persist-credentials: false
       - name: Break the one-task rule on purpose
         run: python3 -I checks/test_one_task.py
+      - name: Check that the right runs are started again
+        run: python3 -I checks/test_recheck_tasks.py
 
   idea-review-tests:
     name: Idea review tests

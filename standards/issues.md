@@ -1,6 +1,6 @@
 # Issue rules
 
-- **Version:** 3 (2027-01-02)
+- **Version:** 4 (2027-01-02)
 - **Principles:** [P9, P16, P24, P26](../docs/principles.md). Templates: [`templates/issues/`](../templates/issues/) and the [task form](../.github/ISSUE_TEMPLATE/task.yml).
 
 ## Issue types
@@ -26,20 +26,26 @@ Request issue → spec `CHG-NNNN` → requirement IDs `REQ-…` → slice issues
 
 ## One task per pull request
 
-A session that finishes its task tends to start the next one. So the owner opens one issue per task, and every pull request says which one it is for:
+A session that finishes its task tends to start the next one. So the owner opens one issue per task, and every pull request has one. Code finds it in one of two ways:
 
-- The description has exactly one line `Task: #12`. Several pull requests may name the same task.
+- **The pull request came first:** the task's title says `[PR 51]`, with the pull request's number: `Add job history to the architecture [PR 51]`. A title may name several pull requests, each in its own brackets. Nobody edits the pull request.
+- **The task came first:** the pull request's description has exactly one line `Task: #12`. Several pull requests may name the same task.
+
+If both are there, they must name the same issue. Two open tasks can't name the same pull request. The other rules:
+
 - The issue must be open, and the code owner must have opened it. An agent can't open its own task.
 - A task that includes an ADR says so at the end of its title: `Set up the agents' account [ADR separate-account-for-agents]`. The name in brackets is the ADR's file name without its number. A task covers one ADR. A pull request that adds an ADR or changes an ADR's text fails unless its task names that ADR. A change to only the status line is exempt.
 
 The `One task` check (`checks/one_task.py`) enforces this. It reads only the issue's title, because GitHub records who last renamed an issue, and that must be the owner.
+
+When an issue that the owner opened is opened, edited, closed, reopened, deleted or transferred, the `recheck-tasks` workflow runs the check again on every open pull request. So the owner creates the task and tells nobody. The workflow needs write access to GitHub Actions. Misused, that could start, cancel or delete workflow runs, including a paid idea review. It can't change code or pull requests, approve or merge. It runs only from `main` and reads no text from issues or pull requests.
 
 What it can't do:
 
 - It can't tell whether ordinary changes belong to the task. It only makes the task visible to the owner, who approves the merge.
 - It can't see work that drifts before a pull request exists.
 - A session that is signed in as the owner can open or rename a task (ADR-0006 keeps agents on their own account).
-- It runs when a pull request is opened, pushed to or edited. Closing or renaming the issue later doesn't run it again.
+- If the repeated run can't start, the pull request keeps its old result, and `recheck-tasks` fails in the Actions tab. GitHub repeats a run at most 50 times, and only within 30 days. Editing the pull request's description or pushing to it runs the check anew.
 
 ### What a task says
 
@@ -54,7 +60,7 @@ The owner opens a task with the [task form](../.github/ISSUE_TEMPLATE/task.yml):
 
 "Done when" says when the task can be closed. The [definition of done](definition-of-done.md) still applies to every job, and a task can't relax it.
 
-An agent may draft a task as a link that fills in the form. The owner reads it, corrects it and creates the issue. Values are URL-encoded, with `%0A` for a new line:
+An agent may draft a task as a link that fills in the form. The owner reads it, corrects it and creates the issue. Values are URL-encoded, with `%0A` for a new line. If the pull request exists, the title in the link already ends with its number in brackets, or has it just before `[ADR short-title]`:
 
 ```text
 https://github.com/OWNER/REPO/issues/new?template=task.yml&title=...&wanted=...&why=...&done=...&out-of-scope=...
