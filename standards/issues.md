@@ -71,7 +71,7 @@ https://github.com/OWNER/REPO/issues/new?template=task.yml&title=...&wanted=...&
 The `One task` check fails a pull request unless its task's description has all of this:
 
 - The first three fields, each once under the form's exact heading and with words in it. A blank issue, or one created another way without these, fails.
-- No `<!--`, because it can hide text from the owner or from the check.
+- No HTML, because it can hide text from the owner or from the check. Links such as `<https://example.com>` are fine.
 - A mark at the end of every "Done when" line.
 - After `check:`, the exact name of one check that the main branch requires. GitHub then blocks every merge until that check passes. Mark a result `review` if its check isn't required yet.
 - The owner as the last editor, if the description was edited. If an agent edited it, the owner reads it and saves an edit of their own. Any edit by the owner counts as approval of the whole text, probably even a ticked checkbox.

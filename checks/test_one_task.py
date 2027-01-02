@@ -149,14 +149,18 @@ case("marks with capitals, quotes and a full stop", None, task=done("- Good. `Re
 case("a check that doesn't exist", "doesn't require", task=done("- It is fast. check: Speed"))
 case("one of two named checks isn't required", "doesn't require", task=done("- Good. check: One task, Speed"))
 case("two checks on one line", "doesn't require", task=done("- Fast. check: Speed, check: One task"))
-case("a check called review", "doesn't require", task=done("- check: review"))
+case("a result that mentions a check", None, task=done("- The health check: returns 200. review"))
+case("marks in brackets and bold", None, task=done("- Good. (review)\n- Good. **review**\n- Good. check: **One task**"))
+case("the real section is hidden in HTML", "can hide text", task=TASK.replace(
+    "### Done when", '<h3>Done when</h3>\n\n- It is fast.\n\n<div title="\n### Done when').replace("### Out of scope", '### Out of scope\n"></div>'))
+case("a link and a comparison aren't HTML", None, task=done("- <https://example.com> loads in < 2 s. review"))
 for opener in ("review <!--", "review`<!--`", "review <!-->"):
     case(f"visible text after {opener}", "can hide text", task=done(f"- Good. {opener}\n- It is fast."))
 for heading in ("## Done when", "### Done When", " ### Done when:", "**Done when**", "> ### Done when", "### Done  *when*", "### Out of scope"):
     case(f"results under a second heading, {heading}", "one heading", task=TASK + f"\n{heading}\n\n- It is fast.\n")
 for end in ("\r", "\u2028", "\v"):
     case(f"an unmarked result before {end!r}", 'must end with "review"', task=done(f"- It is fast.{end}- Good. review"))
-for nothing in ("&nbsp;", "\u200b", "<br>", "-", "![]()"):
+for nothing in ("&nbsp;", "\u200b", "-", "![]()"):
     case(f"a field holds only {nothing!r}", 'nothing under "Why"', task=TASK.replace("They are missing.", nothing))
 case("issue text can't give the log a command", "## [error]", task=done("- x ##[error]y"))
 case("a very long line", 'must end with "review"', task=done("- " + "a " * 32000))

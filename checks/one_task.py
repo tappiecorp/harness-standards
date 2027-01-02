@@ -64,12 +64,12 @@ def has_words(text):
 
 def result_problem(line, required):
     """What is wrong with one Done when line, or None."""
-    if mark := re.search(r"\bcheck`?:", line, re.I):
-        result, name = line[:mark.start()], line[mark.end():].strip(" \t`.")
+    if mark := re.search(r"\s[(*`]*review[)*`.]*$", line, re.I):  # first, so that a result may say "health check: fine"
+        result = line[:mark.start()]
+    elif mark := re.search(r"\bcheck[*`]*:", line, re.I):
+        result, name = line[:mark.start()], line[mark.end():].strip(' \t`*".')
         if name not in required:
             return f'names "{name}", which the main branch doesn\'t require; use review, or one of: {", ".join(sorted(required))}'
-    elif end := re.search(r"\s`?review`?\.?$", line, re.I):
-        result = line[:end.start()]
     else:
         return 'must end with "review" or "check: NAME"'
     return None if has_words(result) else "has a mark but no result"
@@ -83,9 +83,8 @@ def description_problems(number, boss, base):
     problems = []
     if issue["lastEditedAt"] and (issue["editor"] or {}).get("login") != boss:
         problems.append(f"the description of task #{number} was last edited by someone other than {boss}")
-    # What the owner sees and what is read here must be the same, so anything that could differ fails.
-    if "<!--" in issue["body"]:
-        problems.append(f'the description of task #{number} holds "<!--", which can hide text')
+    if html := re.search(r"<(?!https?://)[a-z/!?]", issue["body"], re.I):  # the owner must see all that is read here
+        problems.append(f'the description of task #{number} holds "{html[0]}", the start of HTML, which can hide text')
     fields, here = {}, None
     for line in (x.strip() for x in issue["body"].splitlines()):
         label = " ".join(re.findall(r"[^\W_]+", line)).lower()
