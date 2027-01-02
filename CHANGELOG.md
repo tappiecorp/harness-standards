@@ -3,12 +3,12 @@
 ## Unreleased
 
 - Idea review (trial): viability, security and challenge reviewers, run in GitHub Actions and checked by code. Ledger entries can say `adopt idea` only with a passed review or an accepted ADR. Outcomes so far are in the idea-review README.
+- New check, `One task` (issue rules version 2): every pull request names one open issue that the owner opened. It fails if it writes an ADR which that issue's title doesn't name. It can't judge whether other changes belong to the task.
 - Idea review: every real idea needs a claim that says what we would take, which failure it should prevent and where it would go. Without one, the pull request check fails and no review starts.
 - ADR rules version 2: every ADR from ADR-0007 on must pass the three reviews before it is accepted, and accepted ADRs are locked. The `Idea rules` check enforces both. Reviewers of an ADR can read the review's own code and the live rules of `main`.
 - Idea review: a run that stops before any reviewer starts no longer uses up a review round.
 - Idea review: results are withheld for a whole sign-in token, not for text that only mentions one. The old check withheld every ADR review that included the review's own code.
 - Definition of done version 2: criterion 16, every outside idea has a complete claim (ADR-0005).
-- New check, `One task` (issue rules version 2): every pull request names one open issue that the owner opened. It fails if it writes an ADR which that issue's title doesn't name. It can't judge whether other changes belong to the task.
 - Agents use their own account, and `main` needs the owner's approval as code owner (ADR-0006, ledger L-0009). The adoption guide has the setup steps.
 - The idea review's rule-breaking test runs on every pull request, not only before a review.
 - Idea review: only the latest review of an idea or ADR counts, and only if it ran on a commit of `main`. A rejected ADR can't be reopened or deleted. The ADR-0008 review found all three gaps.
