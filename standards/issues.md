@@ -1,6 +1,6 @@
 # Issue rules
 
-- **Version:** 3 (2027-01-02)
+- **Version:** 4 (2027-01-02)
 - **Principles:** [P9, P16, P24, P26](../docs/principles.md). Templates: [`templates/issues/`](../templates/issues/) and the [task form](../.github/ISSUE_TEMPLATE/task.yml).
 
 ## Issue types
@@ -32,14 +32,14 @@ A session that finishes its task tends to start the next one. So the owner opens
 - The issue must be open, and the code owner must have opened it. An agent can't open its own task.
 - A task that includes an ADR says so at the end of its title: `Set up the agents' account [ADR separate-account-for-agents]`. The name in brackets is the ADR's file name without its number. A task covers one ADR. A pull request that adds an ADR or changes an ADR's text fails unless its task names that ADR. A change to only the status line is exempt.
 
-The `One task` check (`checks/one_task.py`) enforces this. It reads only the issue's title, because GitHub records who last renamed an issue, and that must be the owner.
+The `One task` check (`checks/one_task.py`) enforces this. It reads the issue's title and description, and the owner must be the last one who changed either.
 
 What it can't do:
 
 - It can't tell whether ordinary changes belong to the task. It only makes the task visible to the owner, who approves the merge.
 - It can't see work that drifts before a pull request exists.
 - A session that is signed in as the owner can open or rename a task (ADR-0006 keeps agents on their own account).
-- It runs when a pull request is opened, pushed to or edited. Closing or renaming the issue later doesn't run it again.
+- It runs when a pull request is opened, pushed to or edited. Closing, renaming or editing the issue later doesn't run it again.
 
 ### What a task says
 
@@ -49,7 +49,7 @@ The owner opens a task with the [task form](../.github/ISSUE_TEMPLATE/task.yml):
 |---|---|---|
 | What is wanted | `wanted` | The outcome, not the solution |
 | Why | `why` | The problem, its impact and the evidence |
-| Done when | `done` | Results someone else can see, one per line, each marked `check` with the check's name, or `review` for the owner's judgment (words from the [spec format](spec-format.md)) |
+| Done when | `done` | Results someone else can see, one per line, each ending with `check: NAME` or `review` for the owner's judgment (words from the [spec format](spec-format.md)) |
 | Out of scope | `out-of-scope` | Nearby work this task leaves out; may stay empty |
 
 "Done when" says when the task can be closed. The [definition of done](definition-of-done.md) still applies to every job, and a task can't relax it.
@@ -60,13 +60,18 @@ An agent may draft a task as a link that fills in the form. The owner reads it, 
 https://github.com/OWNER/REPO/issues/new?template=task.yml&title=...&wanted=...&why=...&done=...&out-of-scope=...
 ```
 
-What is enforced: on a public repository, GitHub's form can't be submitted while one of the first three fields is empty.
+The `One task` check fails a pull request unless its task's description has all of this:
 
-What isn't:
+- The first three fields, each under the form's heading and with text in it. A blank issue, or one created another way without these, fails.
+- A mark at the end of every "Done when" line.
+- After `check:`, the exact name of a check that the main branch requires. GitHub then blocks every merge until that check passes. Mark a result `review` if its check isn't required yet.
+- The owner as the last editor, if the description was edited. If an agent edited it, the owner reads it and saves an edit of their own.
 
-- The form can be skipped. A blank issue, or one created through the API, passes the `One task` check with no description.
-- Nothing judges whether the text is any good, or whether the "Done when" results were reached. The owner does that before closing the task.
-- An account with write access, including the agents' account, can edit the description later. The `One task` check doesn't look. GitHub shows the edit history on the issue.
+What still rests on the owner:
+
+- Whether the text is any good, and whether a named check really tests that result. A passed check proves only what it tests.
+- Whether the `review` results were reached. The owner looks before closing the task. No check can tell that it happened.
+- An edit made after the check has passed. GitHub shows the edit history on the issue, and editing the pull request's description runs the check again.
 
 ## Agents and issues
 

@@ -5,21 +5,36 @@ python3 -I one_task.py BASE    with PR, GITHUB_REPOSITORY and GH_TOKEN set, insi
 
 The description needs exactly one line that says "Task: #12". Issue 12 must be open and opened by the code owner.
 If the pull request adds an ADR or changes an ADR's text, the issue's title must end with [ADR short-title].
-Only the title counts, because GitHub's list of events says who last renamed an issue. That must be the owner too.
+The issue's description needs the task form's fields: What is wanted, Why and Done when. Every Done when line ends with
+"review" (the owner looks) or "check: NAME", where NAME is a check that the main branch requires, so GitHub blocks the
+merge until it passes. The owner must be the last one who renamed the issue or edited its description.
+EXEMPT_PRS may list pull requests, by number, that skip the description rules because they are older than the form.
 Run it from the main branch, or a pull request could edit its own check. Exit 0: passes. Exit 1: fails.
 """
 import json, os, re, subprocess, sys
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+FIELDS = ("What is wanted", "Why", "Done when")  # the required labels in .github/ISSUE_TEMPLATE/task.yml
+HEADING = re.compile(rf"^###[ \t]+({'|'.join(FIELDS)}|Out of scope)[ \t]*$", re.M)
+DESCRIPTION = """query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $number) { body lastEditedAt editor { login } } } }"""
 
 
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
 
+def gh(*args):
+    return json.loads(subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True).stdout)
+
+
 def api(path):
-    return json.loads(subprocess.run(["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"],
-                                     capture_output=True, text=True, check=True).stdout)
+    return gh(f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}")
+
+
+def visible(text):
+    """Text without HTML comments, which GitHub doesn't show, and with plain line endings."""
+    return re.sub(r"<!--.*?(-->|\Z)", "", (text or "").replace("\r\n", "\n"), flags=re.S)
 
 
 def owner(base):
@@ -40,6 +55,40 @@ def renames(number):
         page += 1
 
 
+def required_checks(base):
+    """The checks that GitHub wants to pass before anything merges into BASE."""
+    rules = api(f"rules/branches/{base.removeprefix('origin/')}?per_page=100")
+    return {c["context"] for r in rules if r["type"] == "required_status_checks"
+            for c in r["parameters"]["required_status_checks"]}
+
+
+def description_problems(number, boss, base):
+    """What is wrong with the task's description. Only GraphQL says who edited it, and it gives the text with it."""
+    name = os.environ["GITHUB_REPOSITORY"].split("/")
+    issue = gh("graphql", "-f", f"query={DESCRIPTION}", "-f", f"owner={name[0]}", "-f", f"name={name[1]}",
+               "-F", f"number={number}")["data"]["repository"]["issue"]
+    problems = []
+    if issue["lastEditedAt"] and (issue["editor"] or {}).get("login") != boss:
+        problems.append(f"the description of task #{number} was last edited by someone other than {boss}")
+    parts = HEADING.split(visible(issue["body"]))
+    found = list(zip(parts[1::2], (text.strip() for text in parts[2::2])))
+    for field in FIELDS:
+        texts = [text for label, text in found if label == field]
+        if len(texts) != 1:
+            problems.append(f'task #{number} needs the heading "### {field}" exactly once; open tasks with the task form')
+        elif texts[0] in ("", "_No response_"):
+            problems.append(f'task #{number} says nothing under "{field}"')
+    required = required_checks(base)
+    for line in (x.strip() for label, text in found if label == "Done when" for x in text.split("\n")):
+        named = re.fullmatch(r".*\w.*\s`?check`?:\s*`?(.+?)`?\.?", line, re.I)
+        if named and named.group(1) not in required:
+            problems.append(f'"{line}" names a check that the main branch doesn\'t require; '
+                            f"use review, or one of: {', '.join(sorted(required))}")
+        elif line and not named and not re.fullmatch(r".*\w.*\s`?review`?\.?", line, re.I):
+            problems.append(f'"{line}" must end with "review" or "check: NAME"')
+    return problems
+
+
 def adr_text(commit, path):
     """An ADR without its status line, or None if it isn't there."""
     if not git("ls-tree", "--name-only", commit, "--", path).strip():
@@ -56,8 +105,8 @@ def written_adrs(base):
 
 def check(base):
     boss = owner(base)
-    body = re.sub(r"<!--.*?(-->|\Z)", "", api(f"pulls/{os.environ['PR']}")["body"] or "", flags=re.S)
-    tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t\r]*$", body, re.M | re.I)
+    body = visible(api(f"pulls/{os.environ['PR']}")["body"])
+    tasks = re.findall(r"^[ \t]*Task:[ \t]*(.*?)[ \t]*$", body, re.M | re.I)
     if len(tasks) != 1 or not re.fullmatch(r"#[1-9][0-9]*", tasks[0]):
         return [f'the description needs exactly one line like "Task: #12", naming one issue; found {tasks or "none"}']
     number = tasks[0][1:]
@@ -72,6 +121,8 @@ def check(base):
     renamed = renames(number)
     if renamed and (renamed[-1]["actor"] or {}).get("login") != boss:
         problems.append(f"the title of task #{number} was last changed by someone other than {boss}")
+    if os.environ["PR"] not in os.environ.get("EXEMPT_PRS", "").split():
+        problems += description_problems(number, boss, base)
     named = re.search(rf"\[ADR ({SLUG})\]$", issue["title"].strip())
     written = written_adrs(base)
     if len(written) > 1:

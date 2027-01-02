@@ -24,8 +24,8 @@ body:
     attributes:
       label: Done when
       description: >-
-        One result per line that someone else can see, and how it is checked: `check` (name the check) or
-        `review` (the owner looks). The definition of done applies as well, so don't repeat it here.
+        One result per line that someone else can see. End each line with `review` (the owner looks) or
+        `check:` and the name of a check that main requires. The `One task` check reads this. The definition of done applies as well, so don't repeat it here.
       placeholder: |
         - Every relative link in the README works. check: Markdown link check
         - The steps make sense to someone new. review

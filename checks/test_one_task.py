@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Break the one-task rule in every way we know, with a stand-in for gh, and check that one_task.py says no."""
-import json, os, pathlib, subprocess, sys, tempfile
+import json, os, pathlib, re, subprocess, sys, tempfile
 
 SCRIPT = pathlib.Path(__file__).resolve().parent / "one_task.py"
 T = pathlib.Path(tempfile.mkdtemp())
@@ -8,10 +8,30 @@ R, BIN, API = T / "repo", T / "bin", T / "api.json"
 BIN.mkdir()
 (BIN / "gh").write_text(f"""#!{sys.executable}
 import json, sys
-print(json.dumps(json.load(open({str(API)!r}))[sys.argv[2]]))
+key = sys.argv[2] if sys.argv[2] != "graphql" else "graphql " + sys.argv[-1]
+print(json.dumps(json.load(open({str(API)!r}))[key]))
 """)
 (BIN / "gh").chmod(0o755)
 ENV = {**os.environ, "PATH": f"{BIN}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r", "PR": "5"}
+TASK = """### What is wanted
+
+Accounts.
+
+### Why
+
+They are missing.
+
+### Done when
+
+- The links work. check: Markdown link check
+- It reads well. review
+
+### Out of scope
+
+_No response_
+"""
+RULES = [{"type": "deletion"}, {"type": "required_status_checks", "parameters": {"required_status_checks": [
+    {"context": "Markdown link check"}, {"context": "One task"}]}}]
 ADR = "# ADR\n\n- **Status:** proposed\n\nDo the thing.\n"
 
 
@@ -35,7 +55,8 @@ git("commit", "-qm", "base")
 bad = total = 0
 
 
-def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R / "a.txt").write_text("x"), user="boss", state="open", renamed=(), **extra):
+def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R / "a.txt").write_text("x"), user="boss", state="open", renamed=(),
+         task=TASK, editor=None, edited=False, exempt="", **extra):
     """SAYS is part of the expected failure, or None when it must pass."""
     global bad, total
     git("checkout", "-q", "-B", "pr", "main")
@@ -45,8 +66,12 @@ def case(what, says, body="Task: #7", title="Set up accounts", edit=lambda: (R /
     events = [{"id": i, "event": "renamed", "actor": who and {"login": who}} for i, who in enumerate(renamed)]
     pages = {f"repos/o/r/issues/7/events?per_page=100&page={n + 1}": events[n * 100:n * 100 + 100] for n in range(len(events) // 100 + 1)}
     API.write_text(json.dumps({"repos/o/r/pulls/5": {"body": body}, **pages,
+                               "repos/o/r/rules/branches/main?per_page=100": RULES,
+                               "graphql number=7": {"data": {"repository": {"issue": {
+                                   "body": task, "lastEditedAt": "2027-01-02T00:00:00Z" if editor or edited else None,
+                                   "editor": editor and {"login": editor}}}}},
                                "repos/o/r/issues/7": {"title": title, "user": {"login": user}, "state": state, **extra}}))
-    p = subprocess.run([sys.executable, "-I", SCRIPT, "main"], cwd=R, env=ENV, capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-I", SCRIPT, "main"], cwd=R, env={**ENV, "EXEMPT_PRS": exempt}, capture_output=True, text=True)
     ok = (p.returncode == 0 and p.stdout == "PASS\n") if says is None else (p.returncode == 1 and says in p.stdout)
     total, bad = total + 1, bad + (not ok)
     print("ok  " if ok else "BAD ", what, "" if ok else f"-> {p.stdout}{p.stderr}")
@@ -80,5 +105,40 @@ case("an ADR in a subfolder", "doesn't cover", title="x [ADR accounts]",
      edit=lambda: ((R / "docs/adr/x").mkdir(), (R / "docs/adr/x/0002-accounts.md").write_text(ADR)))
 case("only an ADR's status changes", None, edit=lambda: write(n0001_old=ADR.replace("proposed", "accepted")))
 case("the pull request names a new owner", "only boss can open", user="agent", edit=lambda: (R / ".github/CODEOWNERS").write_text("* @agent\n"))
+
+
+def done(line):
+    return TASK.replace("- It reads well. review", line)
+
+
+case("the task is blank", 'needs the heading "### What is wanted"', task="")
+case("the task is free text", 'needs the heading "### Done when"', task="Please tidy up. review")
+case("the description has Windows line endings", None, task=TASK.replace("\n", "\r\n"))
+case("a field is empty", 'nothing under "Why"', task=TASK.replace("They are missing.", ""))
+case("a field holds only a hidden comment", 'nothing under "Why"', task=TASK.replace("They are missing.", "<!-- because -->"))
+case("a field has GitHub's text for empty", 'nothing under "Done when"',
+     task=TASK.replace("- The links work. check: Markdown link check\n- It reads well. review", "_No response_"))
+case("a field is missing", '"### Why" exactly once', task=TASK.replace("### Why", "Why"))
+case("a field appears twice", '"### Done when" exactly once', task=TASK + "\n### Done when\n\n- More. review\n")
+case("there is no Out of scope", None, task=TASK.split("### Out of scope")[0])
+case("a result has no mark", 'must end with "review"', task=done("- It reads well."))
+case("a result is only a mark", 'must end with "review"', task=done("- review"))
+case("a result is only a check", 'must end with "review"', task=done("- check: One task"))
+case("a result is spread over two lines", 'must end with "review"', task=done("- It reads\n  well. review"))
+case("an unmarked result under its own heading", 'must end with "review"', task=done("- Good. review\n### More\n- It is fast."))
+case("marks with capitals, quotes and a full stop", None, task=done("- Good. `Review`.\n* Good. `check`: `One task`"))
+case("a check that doesn't exist", "doesn't require", task=done("- It is fast. check: Speed"))
+case("one of two named checks isn't required", "doesn't require", task=done("- Good. check: One task, Speed"))
+case("an agent edited the description", "last edited by", editor="agent")
+case("a deleted account edited the description", "last edited by", edited=True)
+case("the owner edited the description", None, editor="boss")
+case("an exempt pull request with a blank task", None, task="", exempt="4 5")
+case("another pull request is exempt", "needs the heading", task="", exempt="55")
+case("an exempt pull request still needs the owner's task", "only boss can open", task="", exempt="5", user="agent")
+form = (SCRIPT.parent.parent / ".github/ISSUE_TEMPLATE/task.yml").read_text()
+total += 1
+if re.findall(r"^      label: (.+)$", form, re.M) != re.findall(r"^### (.+)$", TASK, re.M):
+    bad += 1
+    print("BAD  the form's labels differ from the ones tested here")
 print(f"{total} cases, {bad} wrong")
 sys.exit(1 if bad else 0)
