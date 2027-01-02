@@ -1,0 +1,8 @@
+{
+  "ledger_id": "L-0006",
+  "claim": {
+    "take": "Search past jobs by meaning and by date, and condense them in one batch after a set number of new events. The summarizer runs automatically but only proposes facts. Code rejects a proposal that doesn't cite its source event, and the owner approves the rest in one batch pull request. Replaced facts are marked outdated, not deleted.",
+    "prevents": "Missed lessons from past jobs, and paying to update memory after every event. Expected, not seen here.",
+    "lands_in": "A new section in docs/architecture.md. The summarizer is named there only as deferred until a project has job history to condense."
+  }
+}
